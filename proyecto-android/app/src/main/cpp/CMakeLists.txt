@@ -14,6 +14,22 @@ set(LLAMA_BUILD_TOOLS    OFF CACHE BOOL "" FORCE)
 set(LLAMA_BUILD_SERVER   OFF CACHE BOOL "" FORCE)
 set(GGML_VULKAN          ON  CACHE BOOL "" FORCE)
 set(GGML_OPENMP          OFF CACHE BOOL "" FORCE)
+# Requisitos de cross-compile (docs/android.md de llama.cpp)
+set(GGML_NATIVE          OFF CACHE BOOL "" FORCE)
+set(GGML_LLAMAFILE       OFF CACHE BOOL "" FORCE)
+set(LLAMA_OPENSSL        OFF CACHE BOOL "" FORCE)
+
+# SPIRV-Headers: bajo el toolchain del NDK, la busqueda de paquetes CONFIG
+# se re-rootiza al sysroot y no ve la del sistema. Se provee por FetchContent
+# y se fija SPIRV-Headers_DIR para que el find_package de ggml-vulkan la
+# encuentre sin buscar en el sistema.
+FetchContent_Declare(SPIRV-Headers
+    GIT_REPOSITORY https://github.com/KhronosGroup/SPIRV-Headers
+    GIT_TAG        vulkan-sdk-1.4.313.0
+    GIT_SHALLOW    TRUE
+)
+FetchContent_MakeAvailable(SPIRV-Headers)
+set(SPIRV-Headers_DIR "${spirv-headers_BINARY_DIR}" CACHE PATH "" FORCE)
 
 FetchContent_Declare(llama
     GIT_REPOSITORY https://github.com/ggml-org/llama.cpp

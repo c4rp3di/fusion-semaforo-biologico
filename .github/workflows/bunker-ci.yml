@@ -31,11 +31,30 @@ jobs:
           proyecto-android/ci/check_no_network.sh
 
       # Dependencia de build del motor: ggml-vulkan exige glslc
-      # (find_package(Vulkan COMPONENTS glslc)) y el runner no lo trae.
-      - name: glslc para los shaders de Vulkan
+      # (find_package(Vulkan COMPONENTS glslc)). glslc NO existe en los
+      # repos de Ubuntu/Debian (verificado en packages.debian.org); se
+      # instala desde el repo oficial de LunarG (Vulkan SDK).
+      # Fix run #21: 'apt-get install shaderc' no aporta glslc.
+      - name: glslc para los shaders de Vulkan (repo LunarG)
         run: |
+          wget -qO- https://packages.lunarg.com/lunarg-signing-key-pub.asc | sudo tee /etc/apt/trusted.gpg.d/lunarg.asc
+          CN=$(lsb_release -cs)
+          VER=1.4.313
+          OK=""
+          for C in "$CN" noble jammy; do
+            if wget -q "https://packages.lunarg.com/vulkan/${VER}/lunarg-vulkan-${VER}-${C}.list" -O /tmp/lunarg-${C}.list; then
+              sudo cp /tmp/lunarg-${C}.list /etc/apt/sources.list.d/lunarg-vulkan-${VER}-${C}.list
+              OK="$C"
+              break
+            fi
+          done
+          if [ -z "$OK" ]; then
+            echo "No se encontro repo LunarG para $CN"
+            exit 1
+          fi
+          echo "Repo LunarG instalado (distro: $OK)"
           sudo apt-get update
-          sudo apt-get install -y shaderc
+          sudo apt-get install -y vulkan-sdk
           which glslc
 
       # GATE 2: compilacion (app + motor nativo con CMake y Vulkan)

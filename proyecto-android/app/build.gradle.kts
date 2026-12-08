@@ -28,9 +28,9 @@ android {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
             // FindVulkan exige el componente glslc, disponible desde
-            // CMake 3.24; el SDK por defecto trae 3.22.1, asi que se
-            // fija la 3.31.1 del SDK manager.
-            version = "3.31.1"
+            // CMake 3.24; el SDK por defecto trae 3.22.1. La 3.31.6 es
+            // la que usa el propio CI de llama.cpp para Android.
+            version = "3.31.6"
         }
     }
 
