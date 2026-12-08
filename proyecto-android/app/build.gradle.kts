@@ -13,6 +13,25 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "0.1.0-bunker"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DANDROID_STL=c++_static")
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            // FindVulkan exige el componente glslc, disponible desde
+            // CMake 3.24; el SDK por defecto trae 3.22.1, asi que se
+            // fija la 3.31.1 del SDK manager.
+            version = "3.31.1"
+        }
     }
 
     compileOptions {

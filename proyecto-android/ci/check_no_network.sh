@@ -41,6 +41,19 @@ if grep -nE 'usesCleartextTraffic' "$SRC/main/AndroidManifest.xml"; then
   fail "configuracion de trafico de red presente en el manifiesto"
 fi
 
+# (5) El codigo nativo PROPIO no llama a APIs de red. llama.cpp se baja por
+#     FetchContent en build (no vive en el repo); aqui se audita lo nuestro:
+#     engine_jni.cpp y su CMakeLists.txt. Se buscan llamadas concretas,
+#     no palabras sueltas, para no dispararnos por comentarios.
+if [ -d "$SRC/main/cpp" ]; then
+  if grep -RniE \
+    'curl_easy|curl_global|curl_multi|getaddrinfo|gethostbyname|inet_addr|socket\s*\(' \
+    "$SRC/main/cpp" \
+    --include='*.cpp' --include='*.h' --include='*.c' --include='CMakeLists.txt' ; then
+    fail "llamada de red detectada en el codigo nativo propio"
+  fi
+fi
+
 if [ "$FAIL" -eq 0 ]; then
   echo "OK bunker pre-build: fuente y dependencias limpias"
 fi

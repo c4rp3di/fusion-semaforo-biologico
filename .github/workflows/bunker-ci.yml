@@ -23,17 +23,25 @@ jobs:
           java-version: '17'
 
       # GATE 1: fuente y dependencias (falla antes de compilar)
-      # FIX run 48153376727: los scripts viven en proyecto-android/ci/, no en ci/ de raiz
-      # (el import de Fusion los dejo junto al proyecto). Ruta corregida.
+      # Los scripts viven en proyecto-android/ci/, no en ci/ de raiz
+      # (fix del run 48153376727, donde no se encontraba el script).
       - name: Gate pre-build (zero-network fuente)
         run: |
           chmod +x proyecto-android/ci/*.sh
           proyecto-android/ci/check_no_network.sh
 
-      # GATE 2: compilacion
-      # El SDK de Android ya viene preinstalado en el runner (ANDROID_HOME fijo arriba).
-      # El action externo de setup del SDK dio un fallo espurio en el run 48152836358,
-      # antes de llegar a los gates; se elimina la dependencia de terceros.
+      # Dependencia de build del motor: ggml-vulkan exige glslc
+      # (find_package(Vulkan COMPONENTS glslc)) y el runner no lo trae.
+      - name: glslc para los shaders de Vulkan
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shaderc
+          which glslc
+
+      # GATE 2: compilacion (app + motor nativo con CMake y Vulkan)
+      # El SDK de Android viene preinstalado en el runner (ANDROID_HOME
+      # fijo arriba); sin action externo de setup (fallo espurio en el
+      # run 48152836358).
       - name: Compilar
         uses: gradle/actions/setup-gradle@v4
         with:
