@@ -10,6 +10,9 @@ on:
 jobs:
   bunker:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
 
@@ -19,9 +22,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Android SDK
-        uses: android-actions/setup-android@v3
-
       # GATE 1: fuente y dependencias (falla antes de compilar)
       - name: Gate pre-build (zero-network fuente)
         run: |
@@ -29,6 +29,9 @@ jobs:
           ci/check_no_network.sh
 
       # GATE 2: compilacion
+      # El SDK de Android ya viene preinstalado en el runner (ANDROID_HOME fijo arriba).
+      # El action externo de setup del SDK dio un fallo espurio en el run 48152836358,
+      # antes de llegar a los gates; se elimina la dependencia de terceros.
       - name: Compilar
         uses: gradle/actions/setup-gradle@v4
         with:
