@@ -23,10 +23,12 @@ jobs:
           java-version: '17'
 
       # GATE 1: fuente y dependencias (falla antes de compilar)
+      # FIX run 48153376727: los scripts viven en proyecto-android/ci/, no en ci/ de raiz
+      # (el import de Fusion los dejo junto al proyecto). Ruta corregida.
       - name: Gate pre-build (zero-network fuente)
         run: |
-          chmod +x ci/*.sh
-          ci/check_no_network.sh
+          chmod +x proyecto-android/ci/*.sh
+          proyecto-android/ci/check_no_network.sh
 
       # GATE 2: compilacion
       # El SDK de Android ya viene preinstalado en el runner (ANDROID_HOME fijo arriba).
@@ -40,7 +42,7 @@ jobs:
 
       # GATE 3: auditoria binaria del APK real
       - name: Gate post-build (zero-network APK)
-        run: ci/check_apk_no_network.sh proyecto-android/app/build/outputs/apk/debug/app-debug.apk
+        run: proyecto-android/ci/check_apk_no_network.sh proyecto-android/app/build/outputs/apk/debug/app-debug.apk
 
       # Artefacto con nombre UNICO por commit (la cache de descargas sirve
       # el binario viejo si el nombre es constante entre builds)
