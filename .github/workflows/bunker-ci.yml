@@ -32,9 +32,12 @@ jobs:
 
       # Dependencia de build del motor: ggml-vulkan exige glslc
       # (find_package(Vulkan COMPONENTS glslc)). glslc NO existe en los
-      # repos de Ubuntu/Debian (verificado en packages.debian.org); se
-      # instala desde el repo oficial de LunarG (Vulkan SDK).
-      # Fix run #21: 'apt-get install shaderc' no aporta glslc.
+      # repos de Ubuntu/Debian; se instala desde el repo oficial de LunarG.
+      # Fix run #22: el meta-paquete vulkan-sdk choca con el libvulkan-dev
+      # del runner (1.4.341 Breaks vulkan-headers de LunarG). Solucion:
+      # pin de apt a los paquetes vulkan*/shaderc*/glslang*/spirv* del
+      # origin de LunarG (prioridad 1001) e instalar solo 'shaderc',
+      # que es el paquete que aporta /usr/bin/glslc.
       - name: glslc para los shaders de Vulkan (repo LunarG)
         run: |
           wget -qO- https://packages.lunarg.com/lunarg-signing-key-pub.asc | sudo tee /etc/apt/trusted.gpg.d/lunarg.asc
@@ -53,8 +56,9 @@ jobs:
             exit 1
           fi
           echo "Repo LunarG instalado (distro: $OK)"
+          printf 'Package: vulkan* libvulkan* glslang* shaderc* spirv* \nPin: origin packages.lunarg.com\nPin-Priority: 1001\n' | sudo tee /etc/apt/preferences.d/lunarg
           sudo apt-get update
-          sudo apt-get install -y vulkan-sdk
+          sudo apt-get install -y shaderc || sudo apt-get install -y vulkan-sdk
           which glslc
 
       # GATE 2: compilacion (app + motor nativo con CMake y Vulkan)
