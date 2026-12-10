@@ -47,3 +47,9 @@ android {
 kotlin {
     jvmToolchain(17)
 }
+
+dependencies {
+    // CameraX (bloque 3): motor de vision pasiva. Sin permiso INTERNET.
+    implementation("androidx.camera:camera-camera2:1.3.4")
+    implementation("androidx.camera:camera-lifecycle:1.3.4")
+}

@@ -58,7 +58,7 @@ FetchContent_Declare(llama
 )
 FetchContent_MakeAvailable(llama)
 
-add_library(engine_jni SHARED engine_jni.cpp)
+add_library(engine_jni SHARED engine_jni.cpp percepcion.cpp)
 
 target_link_libraries(engine_jni PRIVATE
     android

@@ -1,7 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- BUNKER: cero permisos. Ni siquiera uno. Cualquier permiso que aparezca
-     aqui mas adelante debe justificarse en un ADR y pasar el gate post-build. -->
+<!-- BUNKER: cero-red. Permisos solo de percepcion local (ADR bloque 3):
+     CAMERA y RECORD_AUDIO (sensores), FOREGROUND_SERVICE* y
+     POST_NOTIFICATIONS (plataforma, servicio silencioso). NADA de INTERNET:
+     lo auditan check_no_network.sh y el gate post-build. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:label="@string/app_name"
@@ -18,5 +27,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".PercepcionService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|camera" />
     </application>
 </manifest>

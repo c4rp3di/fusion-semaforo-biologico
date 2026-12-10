@@ -1,0 +1,135 @@
+package com.tuu.semaforo
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.util.Log
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Motor B: captura pasiva con CameraX. Camara frontal, 5 s, SIN preview:
+ * nada se muestra y nada se guarda. Por frame se extraen dos senales
+ * compactas (RAM) y el frame se destruye:
+ *   - meanGreen: luminancia media del ROI facial (proxy canal verde, rPPG)
+ *   - darkRatio: fraccion de pixeles oscuros en el ROI de ojos (PERCLOS)
+ */
+object VisionCapturer {
+    private const val TAG = "SemaforoVision"
+
+    fun permisoConcedido(context: Context): Boolean {
+        return context.checkSelfPermission(android.Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    private class OwnerLocal : LifecycleOwner {
+        val registry = LifecycleRegistry(this)
+        override fun getLifecycle(): Lifecycle = registry
+    }
+
+    @SuppressLint("RestrictedApi")
+    fun capturar(context: Context, milis: Int, cb: (String) -> Unit) {
+        if (!permisoConcedido(context)) {
+            cb("{\"perclos\":0,\"tension\":0,\"vfc\":0}")
+            return
+        }
+        val pool: ExecutorService = Executors.newSingleThreadExecutor()
+        val fin = AtomicBoolean(false)
+        val greens = ArrayList<Float>()
+        val darks = ArrayList<Float>()
+        val stamps = ArrayList<Float>()
+        val t0 = System.nanoTime()
+
+        val owner = OwnerLocal()
+        val analysis = ImageAnalysis.Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .build()
+
+        analysis.setAnalyzer(pool, ImageAnalysis.Analyzer { img: ImageProxy ->
+            if (!fin.get()) {
+                try {
+                    val planoY = img.planes[0]
+                    val buf = planoY.buffer
+                    val w = img.width
+                    val h = img.height
+                    val stride = planoY.rowStride
+                    val y0 = (h * 0.20).toInt()
+                    val y1 = (h * 0.55).toInt()
+                    val x0 = (w * 0.25).toInt()
+                    val x1 = (w * 0.75).toInt()
+                    var suma = 0.0
+                    var cuenta = 0
+                    var oscuros = 0
+                    var total = 0
+                    var y = y0
+                    while (y < y1) {
+                        var x = x0
+                        while (x < x1) {
+                            val v = buf.get(y * stride + x).toInt() and 0xFF
+                            suma += v
+                            cuenta++
+                            total++
+                            if (v < 60) {
+                                oscuros++
+                            }
+                            x += 2
+                        }
+                        y += 2
+                    }
+                    if (cuenta > 0) {
+                        greens.add((suma / cuenta).toFloat())
+                        darks.add((oscuros.toDouble() / total).toFloat())
+                        stamps.add((System.nanoTime() - t0) / 1e9f)
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "frame descartado: " + e.message)
+                }
+            }
+            img.close()
+            if (!fin.get() && stamps.size >= 2 &&
+                (System.nanoTime() - t0) / 1e6 >= milis) {
+                fin.set(true)
+            }
+        })
+
+        val future = ProcessCameraProvider.getInstance(context)
+        future.addListener({
+            try {
+                val provider = future.get()
+                owner.registry.currentState = Lifecycle.State.STARTED
+                provider.bindToLifecycle(owner, CameraSelector.DEFAULT_FRONT_CAMERA, analysis)
+                Thread {
+                    while (!fin.get() && (System.nanoTime() - t0) / 1e6 < milis) {
+                        Thread.sleep(50)
+                    }
+                    fin.set(true)
+                    try {
+                        provider.unbindAll()
+                    } catch (e: Exception) {
+                        // ya desligado
+                    }
+                    owner.registry.currentState = Lifecycle.State.DESTROYED
+                    pool.shutdown()
+                    val json = NativeIA.analizarVision(
+                        greens.toFloatArray(), darks.toFloatArray(),
+                        stamps.toFloatArray(), stamps.size
+                    )
+                    cb(json)
+                }.start()
+            } catch (e: Exception) {
+                Log.e(TAG, "camara no disponible: " + e.message)
+                fin.set(true)
+                pool.shutdown()
+                cb("{\"perclos\":0,\"tension\":0,\"vfc\":0}")
+            }
+        }, Executors.newSingleThreadExecutor())
+    }
+}
