@@ -1,4 +1,4 @@
-successfully downloaded text file (SHA: ac5a0591212e7c70b59b75435b823e2fff57a45c)plugins {
+plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
