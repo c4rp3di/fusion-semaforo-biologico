@@ -44,8 +44,6 @@ class PercepcionService : LifecycleService() {
     private var receptorTrigger: BroadcastReceiver? = null
     private var receptorParada: BroadcastReceiver? = null
 
-    override fun onBind(intent: Intent?): IBinder? = null
-
     override fun onCreate() {
         super.onCreate()
         notificar()

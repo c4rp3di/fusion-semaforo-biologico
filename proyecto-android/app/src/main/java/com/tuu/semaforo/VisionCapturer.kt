@@ -46,7 +46,6 @@ object VisionCapturer {
         val stamps = ArrayList<Float>()
         val t0 = System.nanoTime()
 
-        val owner = OwnerLocal()
         val analysis = ImageAnalysis.Builder()
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
