@@ -46,6 +46,14 @@ object VisionCapturer {
         val stamps = ArrayList<Float>()
         val t0 = System.nanoTime()
 
+
+        val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+        // CameraX exige hilo principal: getInstance y bindToLifecycle se
+        // ejecutan aqui; el analizador corre en su pool y el cierre en el
+        // hilo de espera, como antes.
+        mainHandler.post {
+            try {
         val analysis = ImageAnalysis.Builder()
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
@@ -97,11 +105,12 @@ object VisionCapturer {
             }
         })
 
-        val future = ProcessCameraProvider.getInstance(context)
-        future.addListener({
-            try {
-                val provider = future.get()
-                provider.bindToLifecycle(owner, CameraSelector.DEFAULT_FRONT_CAMERA, analysis)
+                val future = ProcessCameraProvider.getInstance(context)
+                future.addListener({
+                    mainHandler.post {
+                        try {
+                            val provider = future.get()
+                            provider.bindToLifecycle(owner, CameraSelector.DEFAULT_FRONT_CAMERA, analysis)
                 Thread {
                     while (!fin.get() && (System.nanoTime() - t0) / 1e6 < milis) {
                         Thread.sleep(50)
@@ -119,12 +128,20 @@ object VisionCapturer {
                     )
                     cb(json)
                 }.start()
+                        } catch (e: Exception) {
+                            Log.e(TAG, "camara no disponible: " + e.message)
+                            fin.set(true)
+                            pool.shutdown()
+                            cb("{\"perclos\":0,\"tension\":0,\"vfc\":0}")
+                        }
+                    }
+                }, java.util.concurrent.Executors.newSingleThreadExecutor())
             } catch (e: Exception) {
                 Log.e(TAG, "camara no disponible: " + e.message)
                 fin.set(true)
                 pool.shutdown()
                 cb("{\"perclos\":0,\"tension\":0,\"vfc\":0}")
             }
-        }, Executors.newSingleThreadExecutor())
+        }
     }
 }
