@@ -1,0 +1,148 @@
+package com.tuu.semaforo
+
+import android.Manifest
+import android.app.Activity
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.util.TypedValue
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import java.util.concurrent.Executor
+
+/**
+ * Bloque 3.5, modulo 3.1: "Ojo Clinico".
+ * Escaneo visual SOBRE DEMANDA: camara trasera + boton de captura.
+ * La imagen vive en RAM (Bitmap), se analiza y se destruye; del analisis
+ * solo queda el JSON de contrato en el Buzon Central cifrado.
+ * El modelo se carga en onCreate y se libera en onDestroy.
+ */
+class VisionScannerActivity : Activity() {
+
+    companion object {
+        private const val TAG = "SemaforoOjo"
+        private val ZONAS = arrayOf("piel", "una", "ojo", "boca")
+    }
+
+    private var captura: ImageCapture? = null
+    private var zona = "piel"
+    private lateinit var previewView: PreviewView
+    private lateinit var resultado: TextView
+    private val hiloPrincipal = Handler(Looper.getMainLooper())
+    private val execPrincipal = Executor { hiloPrincipal.post(it) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (checkSelfPermission(Manifest.permission.CAMERA) !=
+            PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Se necesita permiso de camara", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
+        OjoClinicoModel.cargar(applicationContext)
+
+        val ui = LinearLayout(this)
+        ui.orientation = LinearLayout.VERTICAL
+        ui.setPadding(24, 48, 24, 24)
+
+        previewView = PreviewView(this)
+        previewView.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        ui.addView(previewView)
+
+        val filaZonas = LinearLayout(this)
+        filaZonas.orientation = LinearLayout.HORIZONTAL
+        for (z in ZONAS) {
+            val b = Button(this)
+            b.text = z
+            b.setOnClickListener { zona = z; resultado.text = "Zona: " + z }
+            filaZonas.addView(b, LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        ui.addView(filaZonas)
+
+        val capturar = Button(this)
+        capturar.text = "Capturar y analizar"
+        capturar.setOnClickListener { capturarFoto() }
+        ui.addView(capturar)
+
+        resultado = TextView(this)
+        resultado.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        resultado.text = "Zona: piel"
+        ui.addView(resultado)
+
+        setContentView(ui)
+        arrancarCamara()
+    }
+
+    private fun arrancarCamara() {
+        val future = ProcessCameraProvider.getInstance(this)
+        future.addListener({
+            try {
+                val provider = future.get()
+                val preview = Preview.Builder().build()
+                preview.setSurfaceProvider(previewView.surfaceProvider)
+                captura = ImageCapture.Builder().build()
+                provider.unbindAll()
+                provider.bindToLifecycle(
+                    this, CameraSelector.DEFAULT_BACK_CAMERA, preview, captura)
+            } catch (e: Exception) {
+                Log.e(TAG, "camara no disponible: " + e.message)
+                resultado.text = "Camara no disponible: " + e.message
+            }
+        }, execPrincipal)
+    }
+
+    private fun capturarFoto() {
+        val ic = captura ?: return
+        try {
+            ic.takePicture(execPrincipal, object : ImageCapture.OnImageCapturedCallback() {
+                override fun onCaptureSuccess(image: ImageProxy) {
+                    try {
+                        val bmp: Bitmap? = try { image.toBitmap() } catch (e: Exception) {
+                            Log.w(TAG, "frame no convertible: " + e.message); null
+                        }
+                        image.close()
+                        if (bmp != null) procesar(bmp) else resultado.text = "Captura no valida"
+                    } catch (e: Exception) {
+                        image.close()
+                        Log.w(TAG, "proceso fallido: " + e.message)
+                    }
+                }
+                override fun onError(exception: ImageCaptureException) {
+                    Log.w(TAG, "captura fallida: " + exception.message)
+                    resultado.text = "Captura fallida: " + exception.message
+                }
+            })
+        } catch (e: Exception) {
+            Log.w(TAG, "captura no lanzada: " + e.message)
+        }
+    }
+
+    private fun procesar(bmp: Bitmap) {
+        Thread {
+            val json = OjoClinicoModel.analizar(bmp, zona)
+            bmp.recycle() // privacidad visual: la imagen muere aqui
+            BuzonCentral.insertar(applicationContext, json)
+            hiloPrincipal.post { resultado.text = json }
+        }.start()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        OjoClinicoModel.liberar() // regla de memoria del blueprint
+    }
+}

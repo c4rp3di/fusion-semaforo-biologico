@@ -6,13 +6,15 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.TextView
 import java.util.ArrayList
 
 /**
  * Shell de verificacion + puerta de entrada del servicio de percepcion.
  * Solicita SOLO CAMERA y RECORD_AUDIO (mas notificaciones en API 33+).
- * Cero INTERNET.
+ * Cero INTERNET. Bloque 3.5: menu de modulos satelite (Ojo Clinico).
  */
 class MainActivity : Activity() {
 
@@ -24,9 +26,22 @@ class MainActivity : Activity() {
         marca.text = getString(R.string.build_mark) + "\n" +
             "Percepcion: solicitando permisos..."
         marca.textSize = 16f
-        marca.setPadding(48, 96, 48, 48)
-        setContentView(marca)
+
+        val cont = LinearLayout(this)
+        cont.orientation = LinearLayout.VERTICAL
+        cont.setPadding(48, 96, 48, 48)
+        cont.addView(marca)
+
+        // Bloque 3.5, menu de escaneres satelite
+        val btnOjo = Button(this)
+        btnOjo.text = "Ojo Clínico: escáner visual"
+        btnOjo.setOnClickListener {
+            startActivity(Intent(this, VisionScannerActivity::class.java))
+        }
+        cont.addView(btnOjo)
+
         estado = marca
+        setContentView(cont)
 
         // Si los permisos ya estan concedidos (aperturas posteriores),
         // armar el servicio aqui mismo: no depender del callback,

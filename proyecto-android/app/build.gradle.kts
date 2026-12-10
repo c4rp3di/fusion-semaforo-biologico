@@ -54,4 +54,10 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.3.4")
     // Ciclo de vida del servicio para CameraX (bloque 3)
     implementation("androidx.lifecycle:lifecycle-service:2.6.2")
+    // Bloque 3.5: Buzon Central cifrado (capa D minima) y visor de camara
+    implementation("net.zetetic:android-database-sqlcipher:4.5.4")
+    implementation("androidx.sqlite:sqlite:2.4.0")
+    implementation("androidx.camera:camera-view:1.3.4")
+    // Bloque 3.5, modulo 3.1: clasificador local (sin modelo aun en assets)
+    implementation("org.tensorflow:tensorflow-lite:2.14.0")
 }

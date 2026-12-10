@@ -28,6 +28,10 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".VisionScannerActivity"
+            android:exported="false" />
+
         <service
             android:name=".PercepcionService"
             android:exported="false"
