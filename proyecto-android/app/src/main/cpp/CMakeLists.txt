@@ -39,6 +39,18 @@ file(WRITE "${CMAKE_BINARY_DIR}/_spirv-stub/SPIRV-HeadersConfigVersion.cmake"
      "set(PACKAGE_VERSION 1.5.5)\nset(PACKAGE_VERSION_COMPATIBLE TRUE)\n")
 set(SPIRV-Headers_DIR "${CMAKE_BINARY_DIR}/_spirv-stub" CACHE PATH "" FORCE)
 
+# Cabeceras Vulkan completas (run #27): el sysroot del NDK solo trae las
+# cabeceras C, sin vulkan/vulkan.hpp (bindings C++) que ggml-vulkan exige.
+# Se proveen por FetchContent y se fuerza Vulkan_INCLUDE_DIR hacia ellas;
+# el loader libvulkan del target sigue resolviendose desde el sysroot.
+FetchContent_Declare(Vulkan-Headers
+    GIT_REPOSITORY https://github.com/KhronosGroup/Vulkan-Headers
+    GIT_TAG        v1.4.313
+    GIT_SHALLOW    TRUE
+)
+FetchContent_MakeAvailable(Vulkan-Headers)
+set(Vulkan_INCLUDE_DIR "${vulkan-headers_SOURCE_DIR}/include" CACHE PATH "" FORCE)
+
 FetchContent_Declare(llama
     GIT_REPOSITORY https://github.com/ggml-org/llama.cpp
     GIT_TAG        v1.1.1
