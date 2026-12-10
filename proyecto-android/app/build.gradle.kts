@@ -9,7 +9,11 @@ android {
 
     defaultConfig {
         applicationId = "com.tuu.semaforo"
-        minSdk = 26
+        // Vulkan 1.1 (requisito del motor 100% GPU) llega a Android en la
+        // API 28: con minSdk 26 el stub de libvulkan no exporta
+        // vkGetPhysicalDeviceFeatures2 y el enlazado falla (run #28).
+        // Android 9 (2018) en adelante.
+        minSdk = 28
         targetSdk = 34
         versionCode = 1
         versionName = "0.1.0-bunker"
