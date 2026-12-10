@@ -28,6 +28,18 @@ class MainActivity : Activity() {
         setContentView(marca)
         estado = marca
 
+        // Si los permisos ya estan concedidos (aperturas posteriores),
+        // armar el servicio aqui mismo: no depender del callback,
+        // que en algunos fabricantes no se re-dispara.
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED &&
+            checkSelfPermission(Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED) {
+            estado.text = getString(R.string.build_mark) +
+                "\nSensores armados: servicio de percepcion iniciado."
+            startForegroundService(Intent(this, PercepcionService::class.java))
+        }
+
         val permisos = ArrayList<String>()
         permisos.add(Manifest.permission.RECORD_AUDIO)
         permisos.add(Manifest.permission.CAMERA)
