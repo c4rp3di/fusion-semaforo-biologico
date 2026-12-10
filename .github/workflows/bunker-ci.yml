@@ -61,6 +61,23 @@ jobs:
           sudo apt-get install -y shaderc || sudo apt-get install -y vulkan-sdk
           which glslc
 
+      # AGP NO auto-instala el CMake del SDK (CXX1300 del run #23). El
+      # propio CI de llama.cpp instala cmake;3.31.6 con sdkmanager; se
+      # replica aqui, con cmake de apt como respaldo (3.28 en noble).
+      - name: CMake 3.31.6 del SDK para AGP
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKM" ]; then
+            yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+            yes | "$SDKM" "cmake;3.31.6" > /dev/null
+          else
+            echo "cmdline-tools no disponible; se usara cmake de apt"
+          fi
+          if [ ! -x "$ANDROID_HOME/cmake/3.31.6/bin/cmake" ]; then
+            sudo apt-get update && sudo apt-get install -y cmake
+          fi
+          cmake --version | head -n 1
+
       # GATE 2: compilacion (app + motor nativo con CMake y Vulkan)
       # El SDK de Android viene preinstalado en el runner (ANDROID_HOME
       # fijo arriba); sin action externo de setup (fallo espurio en el
