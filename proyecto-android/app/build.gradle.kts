@@ -1,4 +1,4 @@
-plugins {
+successfully downloaded text file (SHA: ac5a0591212e7c70b59b75435b823e2fff57a45c)plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
@@ -52,4 +52,6 @@ dependencies {
     // CameraX (bloque 3): motor de vision pasiva. Sin permiso INTERNET.
     implementation("androidx.camera:camera-camera2:1.3.4")
     implementation("androidx.camera:camera-lifecycle:1.3.4")
+    // Ciclo de vida del servicio para CameraX (bloque 3)
+    implementation("androidx.lifecycle:lifecycle-service:2.6.2")
 }

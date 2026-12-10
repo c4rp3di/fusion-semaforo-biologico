@@ -10,7 +10,6 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -30,14 +29,13 @@ object VisionCapturer {
             PackageManager.PERMISSION_GRANTED
     }
 
-    private class OwnerLocal : LifecycleOwner {
-        val registry = LifecycleRegistry(this)
-        override fun getLifecycle(): Lifecycle = registry
-    }
-
     @SuppressLint("RestrictedApi")
-    fun capturar(context: Context, milis: Int, cb: (String) -> Unit) {
+    fun capturar(owner: LifecycleOwner, context: Context, milis: Int, cb: (String) -> Unit) {
         if (!permisoConcedido(context)) {
+            cb("{\"perclos\":0,\"tension\":0,\"vfc\":0}")
+            return
+        }
+        if (owner.lifecycle.currentState == Lifecycle.State.DESTROYED) {
             cb("{\"perclos\":0,\"tension\":0,\"vfc\":0}")
             return
         }
@@ -104,7 +102,6 @@ object VisionCapturer {
         future.addListener({
             try {
                 val provider = future.get()
-                owner.registry.setCurrentState(Lifecycle.State.STARTED)
                 provider.bindToLifecycle(owner, CameraSelector.DEFAULT_FRONT_CAMERA, analysis)
                 Thread {
                     while (!fin.get() && (System.nanoTime() - t0) / 1e6 < milis) {
@@ -116,7 +113,6 @@ object VisionCapturer {
                     } catch (e: Exception) {
                         // ya desligado
                     }
-                    owner.registry.setCurrentState(Lifecycle.State.DESTROYED)
                     pool.shutdown()
                     val json = NativeIA.analizarVision(
                         greens.toFloatArray(), darks.toFloatArray(),

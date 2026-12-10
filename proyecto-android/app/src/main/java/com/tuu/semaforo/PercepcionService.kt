@@ -4,7 +4,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -18,6 +17,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
+import androidx.lifecycle.LifecycleService
 import java.util.Calendar
 
 /**
@@ -30,7 +30,7 @@ import java.util.Calendar
  *   10 s de audio cada 5 min; solo se analizan los que superan umbral.
  * Nada se persiste: buffers en RAM, destruidos al salir de cada analisis.
  */
-class PercepcionService : Service() {
+class PercepcionService : LifecycleService() {
 
     companion object {
         const val TAG = "SemaforoPercepcion"
@@ -134,7 +134,7 @@ class PercepcionService : Service() {
                     }
                     // Trigger diurno: 5 s de camara frontal silenciosa
                     try {
-                        VisionCapturer.capturar(applicationContext, 5000) { json ->
+                        VisionCapturer.capturar(this@PercepcionService, applicationContext, 5000) { json ->
                             Log.i(TAG, "VISION: " + json)
                         }
                     } catch (e: Exception) {
