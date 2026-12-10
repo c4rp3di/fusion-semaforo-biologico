@@ -95,10 +95,12 @@ class VisionScannerActivity : Activity() {
                 val provider = future.get()
                 val preview = Preview.Builder().build()
                 preview.setSurfaceProvider(previewView.surfaceProvider)
-                captura = ImageCapture.Builder().build()
+                val casoCaptura = ImageCapture.Builder().build()
+                captura = casoCaptura
                 provider.unbindAll()
                 provider.bindToLifecycle(
-                    this, CameraSelector.DEFAULT_BACK_CAMERA, preview, captura)
+                    this@VisionScannerActivity,
+                    CameraSelector.DEFAULT_BACK_CAMERA, preview, casoCaptura)
             } catch (e: Exception) {
                 Log.e(TAG, "camara no disponible: " + e.message)
                 resultado.text = "Camara no disponible: " + e.message
