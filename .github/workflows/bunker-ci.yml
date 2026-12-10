@@ -86,7 +86,23 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - run: gradle -p proyecto-android assembleDebug --no-daemon --stacktrace
+      # La salida se captura: si el build nativo falla, el paso siguiente
+      # convierte los errores de ninja/CMake en anotaciones legibles.
+      - name: Compilar APK (debug)
+        run: |
+          gradle -p proyecto-android assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+          exit ${PIPESTATUS[0]}
+
+      - name: Diagnostico de fallo nativo (solo si falla)
+        if: failure()
+        run: |
+          if [ -f build.log ]; then
+            grep -nE "error:|FAILED:|ninja: build stopped|fatal error|Killed|out of memory" build.log | head -20 > fallo.txt || true
+            wc -l fallo.txt
+            while IFS= read -r line; do
+              echo "::error::${line:0:250}"
+            done < fallo.txt
+          fi
 
       # GATE 3: auditoria binaria del APK real
       - name: Gate post-build (zero-network APK)
