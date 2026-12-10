@@ -9,6 +9,11 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        // Mirrors publicos de Maven Central: los runners de GitHub reciben
+        // 429 Too Many Requests de repo.maven.apache.org de forma consistente
+        // (runs #39 y #40). Mirrors primero, Central de respaldo.
+        maven { url 'https://repo.huaweicloud.com/repository/maven/' }
+        maven { url 'https://maven.aliyun.com/repository/public' }
         mavenCentral()
     }
 }
