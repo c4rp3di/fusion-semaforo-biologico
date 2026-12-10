@@ -20,7 +20,7 @@ import javax.crypto.spec.GCMParameterSpec
  * modulos satelite (vision, audio_clinico, ocr, ble). La clave del volumen
  * se genera aleatoria al primer uso y queda envuelta por una clave AES-GCM
  * del Android Keystore (no sale del dispositivo; sin INTERNET).
- * El Core del bloque 3 no se toca: este buzon es solo para los satelites.
+ * El Core del bloque 3 no se toca: este buzon es solo para los satelites. (Reintento: Maven Central devolvio 429 en el run #39.)
  */
 object BuzonCentral {
     private const val TAG = "SemaforoBuzon"
