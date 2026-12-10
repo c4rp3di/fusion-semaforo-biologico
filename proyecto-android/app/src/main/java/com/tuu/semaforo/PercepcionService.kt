@@ -148,7 +148,8 @@ class PercepcionService : LifecycleService() {
     // Android 14 exige declarar si un receiver dinámico es exportado o no.
     // Ambos receivers son internos: el sistema puede entregarles sus
     // broadcasts protegidos (USER_PRESENT) y la app sus propios intents.
-    private fun registrarInterno(r: BroadcastReceiver, f: IntentFilter) {
+    private fun registrarInterno(r: BroadcastReceiver?, f: IntentFilter) {
+        if (r == null) return
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED)
         } else {
