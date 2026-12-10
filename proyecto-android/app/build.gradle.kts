@@ -52,6 +52,8 @@ dependencies {
     // CameraX (bloque 3): motor de vision pasiva. Sin permiso INTERNET.
     implementation("androidx.camera:camera-camera2:1.3.4")
     implementation("androidx.camera:camera-lifecycle:1.3.4")
+    // LifecycleOwner para CameraX en la Activity (ComponentActivity)
+    implementation("androidx.activity:activity-ktx:1.9.3")
     // Ciclo de vida del servicio para CameraX (bloque 3)
     implementation("androidx.lifecycle:lifecycle-service:2.6.2")
     // Bloque 3.5: Buzon Central cifrado (capa D minima) y visor de camara

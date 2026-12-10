@@ -1,7 +1,7 @@
 package com.tuu.semaforo
 
 import android.Manifest
-import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Bundle
@@ -30,7 +30,7 @@ import java.util.concurrent.Executor
  * solo queda el JSON de contrato en el Buzon Central cifrado.
  * El modelo se carga en onCreate y se libera en onDestroy.
  */
-class VisionScannerActivity : Activity() {
+class VisionScannerActivity : ComponentActivity() {
 
     companion object {
         private const val TAG = "SemaforoOjo"
