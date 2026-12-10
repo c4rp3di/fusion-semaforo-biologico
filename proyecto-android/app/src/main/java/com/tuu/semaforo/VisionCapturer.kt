@@ -104,7 +104,7 @@ object VisionCapturer {
         future.addListener({
             try {
                 val provider = future.get()
-                owner.registry.currentState = Lifecycle.State.STARTED
+                owner.registry.setCurrentState(Lifecycle.State.STARTED)
                 provider.bindToLifecycle(owner, CameraSelector.DEFAULT_FRONT_CAMERA, analysis)
                 Thread {
                     while (!fin.get() && (System.nanoTime() - t0) / 1e6 < milis) {
@@ -116,7 +116,7 @@ object VisionCapturer {
                     } catch (e: Exception) {
                         // ya desligado
                     }
-                    owner.registry.currentState = Lifecycle.State.DESTROYED
+                    owner.registry.setCurrentState(Lifecycle.State.DESTROYED)
                     pool.shutdown()
                     val json = NativeIA.analizarVision(
                         greens.toFloatArray(), darks.toFloatArray(),
