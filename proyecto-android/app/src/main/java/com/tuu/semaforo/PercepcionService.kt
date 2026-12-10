@@ -110,7 +110,7 @@ class PercepcionService : LifecycleService() {
                 stopSelf()
             }
         }
-        registerReceiver(receptorParada, android.content.IntentFilter(ACCION_PARAR))
+        registrarInterno(receptorParada, android.content.IntentFilter(ACCION_PARAR))
 
         receptorTrigger = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
@@ -142,7 +142,18 @@ class PercepcionService : LifecycleService() {
             }
         }
         val filtro = IntentFilter(Intent.ACTION_USER_PRESENT)
-        registerReceiver(receptorTrigger, filtro)
+        registrarInterno(receptorTrigger, filtro)
+    }
+
+    // Android 14 exige declarar si un receiver dinámico es exportado o no.
+    // Ambos receivers son internos: el sistema puede entregarles sus
+    // broadcasts protegidos (USER_PRESENT) y la app sus propios intents.
+    private fun registrarInterno(r: BroadcastReceiver, f: IntentFilter) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(r, f)
+        }
     }
 
     // -------- Motor C: noche --------
