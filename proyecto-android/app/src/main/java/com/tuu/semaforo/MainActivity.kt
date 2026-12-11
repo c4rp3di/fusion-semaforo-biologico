@@ -40,6 +40,14 @@ class MainActivity : Activity() {
         }
         cont.addView(btnOjo)
 
+        // Bloque 3.5, modulo 3.2: Oido Clinico (tos y deglucion)
+        val btnOido = Button(this)
+        btnOido.text = "Oído Clínico: tos y deglución"
+        btnOido.setOnClickListener {
+            startActivity(Intent(this, AudioClinicoActivity::class.java))
+        }
+        cont.addView(btnOido)
+
         estado = marca
         setContentView(cont)
 

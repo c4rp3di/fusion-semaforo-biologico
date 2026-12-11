@@ -32,6 +32,10 @@
             android:name=".VisionScannerActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".AudioClinicoActivity"
+            android:exported="false" />
+
         <service
             android:name=".PercepcionService"
             android:exported="false"
