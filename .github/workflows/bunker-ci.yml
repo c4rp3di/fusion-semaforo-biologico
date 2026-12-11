@@ -105,8 +105,24 @@ jobs:
           fi
 
       # GATE 3: auditoria binaria del APK real
+      # La salida se captura: si el gate falla, el paso siguiente emite
+      # el motivo como anotaciones ::error:: (truco ya probado con gradle).
       - name: Gate post-build (zero-network APK)
-        run: proyecto-android/ci/check_apk_no_network.sh proyecto-android/app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          chmod +x proyecto-android/ci/*.sh
+          proyecto-android/ci/check_apk_no_network.sh proyecto-android/app/build/outputs/apk/debug/app-debug.apk 2>&1 | tee apk_audit.log
+          exit ${PIPESTATUS[0]}
+
+      - name: Diagnostico auditoria APK (solo si falla)
+        if: failure()
+        run: |
+          if [ -f apk_audit.log ]; then
+            grep -nE "FAIL" apk_audit.log | head -20 > fallo_apk.txt || true
+            wc -l fallo_apk.txt
+            while IFS= read -r line; do
+              echo "::error::${line:0:250}"
+            done < fallo_apk.txt
+          fi
 
       # Artefacto con nombre UNICO por commit (la cache de descargas sirve
       # el binario viejo si el nombre es constante entre builds)
