@@ -48,6 +48,14 @@ class MainActivity : Activity() {
         }
         cont.addView(btnOido)
 
+        // Bloque 3.5, modulo 3.3: Importador Clinico (OCR)
+        val btnOCR = Button(this)
+        btnOCR.text = "Importador Clínico: OCR de tensiómetro"
+        btnOCR.setOnClickListener {
+            startActivity(Intent(this, ImportadorOCRActivity::class.java))
+        }
+        cont.addView(btnOCR)
+
         estado = marca
         setContentView(cont)
 

@@ -36,6 +36,10 @@
             android:name=".AudioClinicoActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ImportadorOCRActivity"
+            android:exported="false" />
+
         <service
             android:name=".PercepcionService"
             android:exported="false"

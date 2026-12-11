@@ -62,4 +62,6 @@ dependencies {
     implementation("androidx.camera:camera-view:1.3.4")
     // Bloque 3.5, modulo 3.1: clasificador local (sin modelo aun en assets)
     implementation("org.tensorflow:tensorflow-lite:2.14.0")
+    // Bloque 3.5, modulo 3.3: OCR offline (Tesseract nativo; sin red).
+    implementation("cz.adaptech.tesseract4android:tesseract4-android:5.1.1")
 }

@@ -78,6 +78,16 @@ jobs:
           fi
           cmake --version | head -n 1
 
+      # Bloque 3.5 (modulo 3.3): datos de idioma del OCR Tesseract. Los
+      # descarga la CI (el runner SI tiene red; la APP jamas) y quedan
+      # incrustados en assets. El repo no lleva binarios de modelos (misma
+      # regla que el GGUF del motor). Recurso: tessdata_fast (spa, Apache-2.0).
+      - name: Datos OCR (tessdata_fast spa) para assets
+        run: |
+          mkdir -p proyecto-android/app/src/main/assets/tessdata
+          wget -q -O proyecto-android/app/src/main/assets/tessdata/spa.traineddata https://github.com/tesseract-ocr/tessdata_fast/raw/main/spa.traineddata
+          ls -l proyecto-android/app/src/main/assets/tessdata
+
       # GATE 2: compilacion (app + motor nativo con CMake y Vulkan)
       # El SDK de Android viene preinstalado en el runner (ANDROID_HOME
       # fijo arriba); sin action externo de setup (fallo espurio en el

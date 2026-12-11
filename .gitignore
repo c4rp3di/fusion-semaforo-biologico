@@ -11,3 +11,4 @@ proyecto-android/app/build/
 *.apk
 !semaforo-debug-*.apk
 *.keystore.txt
+proyecto-android/app/src/main/assets/tessdata/*.traineddata
