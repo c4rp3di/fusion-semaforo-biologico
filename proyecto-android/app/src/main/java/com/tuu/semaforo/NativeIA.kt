@@ -19,7 +19,7 @@ object NativeIA {
     // Bloque 3, Motor B: vision pasiva (senales por frame de CameraX)
     // Devuelve JSON: {"perclos":..,"tension":..,"vfc":..}
     external fun analizarVision(meanGreen: FloatArray, darkRatio: FloatArray, timestamps: FloatArray, n: Int): String
-}
+
     // Bloque 3.5, modulo 3.2: Oido Clinico (espectrograma de Mel + v0)
     // Devuelve JSON: {"modulo":"audio_clinico","tipo":"tos|deglucion",
     //                 "clasificacion":..,"probabilidad":..}

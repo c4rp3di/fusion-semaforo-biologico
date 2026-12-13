@@ -107,7 +107,7 @@ jobs:
         if: failure()
         run: |
           if [ -f build.log ]; then
-            grep -nE "error:|FAILED:|ninja: build stopped|fatal error|Killed|out of memory" build.log | head -20 > fallo.txt || true
+            grep -nE "error:|e: file:|FAILED:|ninja: build stopped|fatal error|Killed|out of memory" build.log | head -20 > fallo.txt || true
             wc -l fallo.txt
             while IFS= read -r line; do
               echo "::error::${line:0:250}"
