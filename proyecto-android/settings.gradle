@@ -16,6 +16,8 @@ dependencyResolutionManagement {
         maven { url 'https://maven.aliyun.com/repository/public' }
         mavenCentral()
     }
+        // Tesseract4Android (modulo 3.3 OCR) se distribuye por JitPack
+        maven { url 'https://jitpack.io' }
 }
 
 rootProject.name = "app"
