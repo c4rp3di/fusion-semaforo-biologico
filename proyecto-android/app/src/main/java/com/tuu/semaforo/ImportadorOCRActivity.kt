@@ -132,7 +132,8 @@ class ImportadorOCRActivity : ComponentActivity() {
                 try {
                     tess.init(filesDir.absolutePath, "spa")
                     tess.setImage(bmp)
-                    texto = tess.utf8Text ?: ""
+                    // getUTF8Text(): Kotlin no genera la propiedad sintetica utf8Text (run #49)
+                    texto = tess.getUTF8Text() ?: ""
                 } finally {
                     tess.recycle()
                 }
