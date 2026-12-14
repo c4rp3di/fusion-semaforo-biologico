@@ -19,7 +19,7 @@ unzip -q "$APK" -d "$WORK/apk"
 #     inyectar el permiso sin que aparezca nunca en el fuente.
 AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
 if [ -n "$AAPT2" ]; then
-  if "$AAPT2" dump permissions "$APK" | grep -q 'INTERNET'; then
+  if "$AAPT2" dump permissions "$APK" | grep -q INTERNET; then
     fail "el manifiesto FUSIONADO declara INTERNET (revisar arbol con: gradle -p proyecto-android app:dependencies)"
   fi
 else
@@ -47,20 +47,14 @@ done
 #     mismo script ya verifica que el manifiesto FUSIONADO no lo declara.
 #     Cualquier otra .so (presente o futura) sigue auditada con la regla
 #     estricta: si referencia socket, FAIL.
+REGEX_SOCKET="^socket$"
 for so in "$WORK"/apk/lib/*/*.so; do
   [ -f "$so" ] || continue
   base=$(basename "$so")
   if [ "$base" = "libsqlcipher.so" ]; then
     continue
   fi
-  if strings "$so" | grep -qE '^socket
-
-rm -rf "$WORK"
-if [ "$FAIL" -eq 0 ]; then
-  echo "OK bunker post-build: el APK es cero-red"
-fi
-exit "$FAIL"
-; then
+  if strings "$so" | grep -qE "$REGEX_SOCKET"; then
     fail "la libreria nativa $base referencia el simbolo socket"
   fi
 done
