@@ -14,10 +14,10 @@ dependencyResolutionManagement {
         // (runs #39 y #40). Mirrors primero, Central de respaldo.
         maven { url 'https://repo.huaweicloud.com/repository/maven/' }
         maven { url 'https://maven.aliyun.com/repository/public' }
-        mavenCentral()
-    }
         // Tesseract4Android (modulo 3.3 OCR) se distribuye por JitPack
         maven { url 'https://jitpack.io' }
+        mavenCentral()
+    }
 }
 
 rootProject.name = "app"
