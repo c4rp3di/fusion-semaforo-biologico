@@ -1,7 +1,7 @@
 package com.tuu.semaforo.triaje
 
 /**
- * Bloque 4.0, contrato de datos 1.2.0: entrada del motor (onboarding +
+ * Bloque 4.0/4.1, contrato de datos 1.2.0: entrada del motor (onboarding +
  * sensores de los bloques 3/3.5). Todo opcional: la ausencia es U.
  */
 data class DatosPaciente(
@@ -10,7 +10,7 @@ data class DatosPaciente(
     val frecuenciaRespiratoria: Int? = null,
     val spo2: Int? = null,
     val temperatura: Float? = null,
-    val nivelConcienciaAcvpu: String? = null, // "Alert" o "CVPU"
+    val nivelConcienciaAcvpu: String? = null, // "Alert" o "CVPU"; otro valor -> null
     val oxigenoSuplementario: Boolean? = null,
 
     // Sintomas (Red Flags)
@@ -38,11 +38,28 @@ data class DatosPaciente(
     val ojosIctericia: Boolean? = null
 )
 
-/** Salida del motor. */
+/** Salida del motor (campos obligatorios de salida_motor + addendum 4.1). */
 data class ResultadoTriaje(
     val nivelAlerta: String, // VERDE, AMARILLO, ROJO, INDETERMINADO, ABSTENCION_MENOR
     val motivoReglaId: String?,
     val cobertura: String, // COMPLETA, PARCIAL, MINIMA
     val reglasNoEvaluables: List<String>,
-    val scoresIndeterminados: List<String>
+    val scoresIndeterminados: List<String>,
+    val variablesFaltantes: List<String> = emptyList(),
+    val correlaciones: List<CorrelacionResultado> = emptyList(),
+    val correlacionesNoEvaluables: List<CorrelacionNoEvaluable> = emptyList(),
+    val detallesExplicativos: Map<String, String> = emptyMap()
 )
+
+/** Salida por regla COR (addendum 4.1, seccion 3). */
+data class CorrelacionResultado(
+    val id: String,
+    val evaluada: Boolean,
+    val disparada: Boolean,
+    val nivelAlerta: String?,
+    val etiqueta: String?,
+    val variablesUsadas: Map<String, String>,
+    val accionUi: String? = null
+)
+
+data class CorrelacionNoEvaluable(val id: String, val motivo: String)
