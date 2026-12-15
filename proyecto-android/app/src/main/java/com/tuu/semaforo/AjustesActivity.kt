@@ -17,6 +17,7 @@ import android.util.Log
 import com.tuu.semaforo.medpsy.MedPsyExplainer
 import com.tuu.semaforo.medpsy.TextosFijos
 import com.tuu.semaforo.triaje.DatosPaciente
+import com.tuu.semaforo.triaje.ResultadoTriaje
 import com.tuu.semaforo.triaje.TriajeEngine
 import com.tuu.semaforo.medpsy.ModelInstaller
 import java.io.File
