@@ -158,7 +158,8 @@ object Scores {
             when {
                 d.nivelConcienciaAcvpu == null -> Tri.U
                 d.nivelConcienciaAcvpu == "CVPU" -> Tri.T
-                else -> Tri.F
+                d.nivelConcienciaAcvpu == "Alert" -> Tri.F
+                else -> Tri.U // valor invalido se rechaza y se trata como null (contrato 1.2.0)
             },
             when {
                 d.tensionSistolica == null -> Tri.U
@@ -174,7 +175,8 @@ object Scores {
             when {
                 d.nivelConcienciaAcvpu == null -> Tri.U
                 d.nivelConcienciaAcvpu == "CVPU" -> Tri.T
-                else -> Tri.F
+                d.nivelConcienciaAcvpu == "Alert" -> Tri.F
+                else -> Tri.U // valor invalido se rechaza y se trata como null (contrato 1.2.0)
             },
             Tri.U, // urea: UNKNOWN permanente (laboratorio)
             when {

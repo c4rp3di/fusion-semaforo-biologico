@@ -54,7 +54,9 @@ class TriajeEngineTest {
 
     private fun gate(d: DatosPaciente) = SafetyGate.disparadas(d).map { it.id }
 
-    private fun score(d: DatosPaciente, id: String) = Scores.calcular(id, d)!!
+    private fun score(d: DatosPaciente, id: String): Scores.ResultadoScore =
+        // SHOCK_INDEX devuelve null legitimo (UNKNOWN) cuando faltan pulso o PAS
+        Scores.calcular(id, d) ?: Scores.ResultadoScore(id, 0, 0, "UNKNOWN", "UNKNOWN")
 
     // ================= Tri (Kleene): 3 pruebas base =================
 
