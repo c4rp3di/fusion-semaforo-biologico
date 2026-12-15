@@ -8,13 +8,9 @@ import org.junit.Test
 
 /**
  * Bloque 4.1: 22 casos de triaje_rules.json + scores_clinicos.json y
- * 10 casos de correlacion del addendum 4.1.
- *
- * Nota: en el caso "tipo_sepsis" la implementacion de referencia de los JSON
- * reporta CURB65 score_min 2 / score_max 3, pero con sus propias definiciones
- * de items (PAD 55 <= 60 => presion_arterial_baja PRESENT; FR 32 PRESENT;
- * edad 80 PRESENT) el minimo es 3. El test reproduce la especificacion de
- * items, que es la coherente con curb65_alto (3/4).
+ * 10 casos de correlacion del addendum 4.1. Los valores esperados son los de
+ * los JSON de referencia (verificados: en tipo_sepsis, FR 26 < 30 => ABSENT,
+ * presion PRESENT por PAD 55 <= 60, edad 70 PRESENT, urea UNKNOWN => 2/3).
  */
 class TriajeEngineTest {
 
@@ -159,9 +155,9 @@ class TriajeEngineTest {
         assertEquals(listOf("SG-005", "SG-007", "SG-008", "SG-009"), gate(p))
         assertEquals(11, score(p, "NEWS2").scoreMin)
         assertEquals(2, score(p, "QSOFA").scoreMin)
-        // Ver nota de cabecera: presion (PAD 55 <= 60) + FR 32 + edad 80 => min 3
-        val c = score(p, "CURB65")
-        assertEquals(3, c.scoreMin); assertEquals(4, c.scoreMax); assertEquals("ROJO", c.nivelMin)
+        val c = score(p, "CURB65") // FR 26 => ABSENT; presion (PAD 55 <= 60) y edad 70 => PRESENT; urea UNKNOWN
+        assertEquals(2, c.scoreMin); assertEquals(3, c.scoreMax)
+        assertEquals("AMARILLO", c.nivelMin); assertEquals("ROJO", c.nivelMax); assertFalse(c.resuelto)
         assertEquals(1.211, score(p, "SHOCK_INDEX").indice!!, 0.001)
     }
 
