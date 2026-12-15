@@ -2,7 +2,6 @@ package com.tuu.semaforo
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.os.BuildConfig
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.Handler
