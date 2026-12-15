@@ -27,6 +27,12 @@ enum class Tri {
 }
 
 /** Comparadores tri-valued: null -> U. */
+fun mayorIgualQue(valor: Double?, limite: Double): Tri =
+    if (valor == null) Tri.U else if (valor >= limite) Tri.T else Tri.F
+
+fun menorIgualQue(valor: Double?, limite: Double): Tri =
+    if (valor == null) Tri.U else if (valor <= limite) Tri.T else Tri.F
+
 fun mayorQue(valor: Double?, limite: Double): Tri =
     if (valor == null) Tri.U else if (valor > limite) Tri.T else Tri.F
 
