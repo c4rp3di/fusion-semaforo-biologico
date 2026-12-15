@@ -1,0 +1,961 @@
+{
+  "meta": {
+    "artefacto": "triaje_rules.json",
+    "proyecto": "Semaforo Biologico",
+    "version": "1.1.2-final",
+    "contrato_datos_version": "1.2.0",
+    "fecha": "2026-12-15",
+    "destino": "Vibe (Kotlin/Android)",
+    "ia_decide": false,
+    "estado_revision": {
+      "arquitecto": "APROBADO 2026-12-15 (v1.1.2-final)",
+      "revision_clinica_profesional": "PENDIENTE",
+      "items_pendientes_clinica": [
+        "Texto de las preguntas de onboarding (todas las sintoma_*, nivel_conciencia_acvpu, oxigeno_suplementario, toma_anticoagulantes)",
+        "Umbrales de correlaciones COR-001 a COR-005 (combinaciones de diseno, sin fuente externa verificada)",
+        "Puntos por banda NEWS2 (verificados por el arquitecto contra RCP 2017; contraste final con tabla oficial pendiente)",
+        "Cualquier otro umbral marcado V3 de origen 'decision de diseno'",
+        "[Anadido por Claude] Decisiones conservadoras de ROJO sin validacion clinica: SG-001, SG-002, SG-004",
+        "[Anadido por Claude] Equivalencia del motor unknown con el motor de bounded-calcs: no se leyo su codigo (solo README)",
+        "[Anadido por Claude] Rango normal de glucosa: sin fuente verificada, se deja sin rango"
+      ]
+    },
+    "aviso": "No es dispositivo medico. Herramienta de apoyo al cribado. No sustituye la valoracion de un profesional sanitario.",
+    "leyenda_verificacion": {
+      "V1": "Leido en una fuente consultada (ver fuentes_consultadas). Excepcion documentada: NEWS2 puntos_por_banda (ver scores_clinicos.json), verificado por el arquitecto contra la tabla oficial del RCP 2017.",
+      "V2": "Conocimiento clinico publicado citado de memoria; fuente primaria no recuperable en las sesiones de verificacion. Contrastar antes de produccion.",
+      "V3": "Definido o aprobado por el arquitecto (incluye propuestas de Claude aprobadas el 2026-12-14).",
+      "V4": "Propuesta de Claude pendiente de aprobacion explicita."
+    },
+    "fuentes_consultadas": {
+      "F1": "bounded-calcs README y PyPI v0.2.0 (nicoveraz, MIT). https://pypi.org/project/bounded-calcs/ , https://glama.ai/mcp/servers/nicoveraz/bounded-calcs",
+      "F2": "MedOrqis PyPI 2.1.1 y release v2.1.0 (seotarek, Apache-2.0). https://pypi.org/project/medorqis/ , https://github.com/seotarek/MedOrqis/releases/tag/v2.1.0",
+      "F3": "PMC8340957. qSOFA, Shock Index y NEWS2 en triaje de sepsis. https://pmc.ncbi.nlm.nih.gov/articles/PMC8340957",
+      "F4": "RCP, NEWS2 Executive Summary (2017). Limites de bandas y niveles de respuesta. https://www.rcp.ac.uk/media/ctulqqbn/news2-executive-summary_0.pdf",
+      "F5": "Criterios SIRS. https://pmc.ncbi.nlm.nih.gov/articles/PMC1774473/table/t1",
+      "F6": "Shock Index (revision). https://pmc.ncbi.nlm.nih.gov/articles/PMC6698590",
+      "F7": "ADA, clasificacion de hipoglucemia. https://professional.diabetes.org/sites/dpro/files/2025-05/hypoglycemia-hcp-5-27-25.pdf",
+      "F8": "Lecturio Nursing, signos vitales de adulto (crisis hipertensiva >180 y/o >120). https://cdn.lecturio.com/assets/Nursing_CS_Adult_Vital_Signs-_04.pdf",
+      "F9": "Open RN, Nursing Skills 1.3 Vital Signs (pulso adulto 60-100). https://openwa.pressbooks.pub/nursingskills/?p=45"
+    }
+  },
+  "contrato_datos_ampliado": {
+    "version": "1.2.0",
+    "base": "Contrato original del encargo (secciones A a E) mas las 11 variables de la version 1.1.0.",
+    "regla_null": "Toda variable puede ser null. null = UNKNOWN, nunca normal. Un Boolean sin responder es null, no false.",
+    "nota_redaccion_preguntas": "El texto de cada pregunta de onboarding debe coincidir con la definicion clinica de la regla y validarlo un clinico. nivel_conciencia_acvpu: quien lo valora normalmente es un clinico; una persona con la conciencia alterada no puede autoevaluarse con fiabilidad. El onboarding debe indicar que lo conteste un acompanante cuando proceda. Un 'Alert' autorreferido no equivale a un 'Alert' evaluado por un clinico.",
+    "variables_anadidas_v1_2_0": [
+      {
+        "nombre": "sintoma_reaccion_alergica_grave",
+        "tipo": "Boolean",
+        "unidad": null,
+        "origen": "Onboarding",
+        "null_permitido": true
+      },
+      {
+        "nombre": "nivel_conciencia_acvpu",
+        "tipo": "String",
+        "valores_permitidos": [
+          "Alert",
+          "CVPU"
+        ],
+        "unidad": null,
+        "origen": "Onboarding",
+        "null_permitido": true,
+        "notas": "Cualquier otro valor se rechaza y se trata como null (UNKNOWN). Alert = alerta. CVPU = confusion nueva, responde a voz, responde a dolor o no responde."
+      },
+      {
+        "nombre": "oxigeno_suplementario",
+        "tipo": "Boolean",
+        "unidad": null,
+        "origen": "Onboarding",
+        "null_permitido": true
+      }
+    ],
+    "variables_anadidas_v1_1_0": [
+      {
+        "nombre": "edad",
+        "tipo": "Int",
+        "unidad": "anos",
+        "origen": "Onboarding"
+      },
+      {
+        "nombre": "frecuencia_respiratoria",
+        "tipo": "Int",
+        "unidad": "rpm",
+        "origen": "Manual/OCR"
+      },
+      {
+        "nombre": "spo2",
+        "tipo": "Int",
+        "unidad": "%",
+        "origen": "Manual/OCR/BLE"
+      },
+      {
+        "nombre": "temperatura",
+        "tipo": "Float",
+        "unidad": "C",
+        "origen": "Manual/OCR/BLE"
+      },
+      {
+        "nombre": "sintoma_dolor_toracico",
+        "tipo": "Boolean",
+        "unidad": null,
+        "origen": "Onboarding"
+      },
+      {
+        "nombre": "sintoma_asimetria_facial",
+        "tipo": "Boolean",
+        "unidad": null,
+        "origen": "Onboarding"
+      },
+      {
+        "nombre": "sintoma_debilidad_brazo",
+        "tipo": "Boolean",
+        "unidad": null,
+        "origen": "Onboarding"
+      },
+      {
+        "nombre": "sintoma_dificultad_habla",
+        "tipo": "Boolean",
+        "unidad": null,
+        "origen": "Onboarding"
+      },
+      {
+        "nombre": "sintoma_infeccion_sospechada",
+        "tipo": "Boolean",
+        "unidad": null,
+        "origen": "Onboarding"
+      },
+      {
+        "nombre": "toma_anticoagulantes",
+        "tipo": "Boolean",
+        "unidad": null,
+        "origen": "Onboarding"
+      },
+      {
+        "nombre": "sintoma_sangrado_activo",
+        "tipo": "Boolean",
+        "unidad": null,
+        "origen": "Onboarding"
+      }
+    ]
+  },
+  "convenciones": {
+    "sintaxis_condiciones": "Pseudocodigo Kotlin sobre variables primitivas del contrato. Operadores: &&, ||, !, ==, !=, <, <=, >, >=.",
+    "logica_tres_valores": {
+      "descripcion": "Las condiciones se evaluan en logica de tres valores (Kleene) con Tri = T, F, U. Una comparacion con una variable null devuelve U. Una regla se DISPARA solo si su condicion es T. Si es U es NO_EVALUABLE y se anota en reglas_no_evaluables. Si es F es NO_DISPARADA. U nunca se trata como F ni como normal.",
+      "kotlin": [
+        "enum class Tri { T, F, U }",
+        "fun and(a: Tri, b: Tri): Tri = if (a == Tri.F || b == Tri.F) Tri.F else if (a == Tri.T && b == Tri.T) Tri.T else Tri.U",
+        "fun or(a: Tri, b: Tri): Tri = if (a == Tri.T || b == Tri.T) Tri.T else if (a == Tri.F && b == Tri.F) Tri.F else Tri.U",
+        "fun gt(x: Number?, k: Number): Tri = if (x == null) Tri.U else if (x.toDouble() > k.toDouble()) Tri.T else Tri.F",
+        "fun isTrue(b: Boolean?): Tri = if (b == null) Tri.U else if (b) Tri.T else Tri.F"
+      ],
+      "fuente": "Principio 'unknown is not normal' de bounded-calcs (F1). Implementacion Kleene propuesta por Claude.",
+      "verificacion": "V3"
+    },
+    "orden_de_evaluacion": [
+      "1. Si edad != null && edad < 18 => salida ABSTENCION_MENOR (SAFE_REFUSAL_PEDIATRIC). No se emite nivel.",
+      "2. Validar limites_fisiologicos y validaciones_cruzadas. Valor invalido => tratar la variable como null (UNKNOWN) y registrar CALCULATION_REFUSED_SAFE_ABSTENTION para esa variable.",
+      "3. Evaluar las reglas ACTIVAS del Safety Gate en orden de id. La evaluacion del Safety Gate NO depende de edad cuando edad es null (criterio conservador).",
+      "4. Si alguna regla se dispara => nivel_alerta = ROJO, motivo_regla_id = id. No se invoca a la IA para decidir.",
+      "5. Si no, evaluar scores_clinicos.json y logica_correlacion.md y aplicar salida_motor.regla_nivel_final."
+    ],
+    "estados_de_regla": {
+      "ACTIVA": "Todas las variables requeridas existen en el contrato 1.2.0. Vibe debe implementarla.",
+      "INACTIVA_VARIABLE_NO_EN_CONTRATO": "Requiere variables que el contrato 1.2.0 no tiene. Vibe NO la implementa ni sustituye la variable."
+    },
+    "acciones_permitidas": [
+      "ROJO_INMEDIATO"
+    ]
+  },
+  "precondiciones": [
+    {
+      "id": "PRE-001",
+      "nombre": "Confirmacion de adulto",
+      "condicion": "edad != null && edad >= 18",
+      "variables_requeridas": [
+        "edad"
+      ],
+      "estado": "ACTIVA",
+      "comportamiento": {
+        "edad_null": "Los scores de adulto devuelven SAFE_ABSTENTION_DATA_DEFICIT. El Safety Gate sigue evaluandose. VERDE no permitido: el resultado final minimo es INDETERMINADO.",
+        "edad_menor_18": "ABSTENCION_MENOR (SAFE_REFUSAL_PEDIATRIC). No se emite nivel; se recomienda consulta pediatrica."
+      },
+      "fuente": "MedOrqis: Missing Age Gatekeeper y rechazo de pacientes pediatricos en calculadoras de adulto (F2).",
+      "verificacion": "V3",
+      "notas": "El comportamiento del Safety Gate con edad null y la salida ABSTENCION_MENOR fueron aprobados por el arquitecto el 2026-12-14. Regla base de MedOrqis (F2): V1."
+    }
+  ],
+  "limites_fisiologicos": [
+    {
+      "variable": "tension_sistolica",
+      "min": 21,
+      "max": 350,
+      "unidad": "mmHg",
+      "fuente": "MedOrqis v2.1.0, CURB-65 reforzado (F2)",
+      "verificacion": "V1"
+    },
+    {
+      "variable": "frecuencia_respiratoria",
+      "min": 0,
+      "max": 100,
+      "unidad": "rpm",
+      "fuente": "MedOrqis v2.1.0, CURB-65 reforzado: RR 0-100 (F2)",
+      "verificacion": "V1"
+    },
+    {
+      "variable": "tension_diastolica",
+      "min": 10,
+      "max": 250,
+      "unidad": "mmHg",
+      "fuente": "Rango propuesto por Claude, aprobado por el arquitecto el 2026-12-14",
+      "verificacion": "V3"
+    },
+    {
+      "variable": "ocr_pulso",
+      "min": 20,
+      "max": 300,
+      "unidad": "bpm",
+      "fuente": "Rango propuesto por Claude, aprobado por el arquitecto el 2026-12-14",
+      "verificacion": "V3"
+    },
+    {
+      "variable": "ocr_glucosa",
+      "min": 10,
+      "max": 1000,
+      "unidad": "mg/dL",
+      "fuente": "Rango propuesto por Claude, aprobado por el arquitecto el 2026-12-14",
+      "verificacion": "V3"
+    },
+    {
+      "variable": "spo2",
+      "min": 50,
+      "max": 100,
+      "unidad": "%",
+      "fuente": "Rango propuesto por Claude, aprobado por el arquitecto el 2026-12-14",
+      "verificacion": "V3"
+    },
+    {
+      "variable": "temperatura",
+      "min": 25.0,
+      "max": 45.0,
+      "unidad": "C",
+      "fuente": "Rango propuesto por Claude, aprobado por el arquitecto el 2026-12-14",
+      "verificacion": "V3"
+    },
+    {
+      "variable": "edad",
+      "min": 0,
+      "max": 120,
+      "unidad": "anos",
+      "fuente": "Rango propuesto por Claude, aprobado por el arquitecto el 2026-12-14",
+      "verificacion": "V3"
+    },
+    {
+      "variable": "nivel_conciencia_acvpu",
+      "valores_permitidos": [
+        "Alert",
+        "CVPU"
+      ],
+      "fuente": "Definicion del contrato 1.2.0 (arquitecto)",
+      "verificacion": "V3",
+      "notas": "Fuera de la lista => null."
+    }
+  ],
+  "validaciones_cruzadas": [
+    {
+      "id": "VAL-001",
+      "condicion": "tension_sistolica != null && tension_diastolica != null && tension_diastolica >= tension_sistolica",
+      "accion": "Tratar tension_sistolica y tension_diastolica como UNKNOWN y pedir nueva medicion.",
+      "fuente": "Coherencia fisiologica (PAD < PAS). Confirmado por el arquitecto el 2026-12-15: un valor con tension_diastolica >= tension_sistolica es fisiologicamente imposible.",
+      "verificacion": "V3"
+    }
+  ],
+  "variables_derivadas": [
+    {
+      "nombre": "indice_shock",
+      "tipo": "Float",
+      "calculo": "ocr_pulso.toFloat() / tension_sistolica.toFloat()",
+      "requiere": [
+        "ocr_pulso",
+        "tension_sistolica"
+      ],
+      "si_falta_alguna": "null (UNKNOWN)",
+      "fuente": "Shock Index = FC / PAS (F3, F6)",
+      "verificacion": "V1"
+    }
+  ],
+  "reglas": [
+    {
+      "id": "SG-001",
+      "nombre": "PAS muy alta",
+      "condicion": "tension_sistolica > 180",
+      "variables_requeridas": [
+        "tension_sistolica"
+      ],
+      "accion": "ROJO_INMEDIATO",
+      "estado": "ACTIVA",
+      "fuente": "Crisis hipertensiva: PAS >180 y/o PAD >120 mmHg (F8; criterio ACC/AHA).",
+      "verificacion": "V1",
+      "notas": "Ver decision_diseno.",
+      "decision_diseno": {
+        "verificacion": "V3",
+        "nota": "Decision de diseno: ROJO conservador aunque ACC/AHA distingue urgencia de emergencia. Los falsos positivos son preferibles a los falsos negativos en un sistema de cribado."
+      }
+    },
+    {
+      "id": "SG-002",
+      "nombre": "PAD muy alta",
+      "condicion": "tension_diastolica > 120",
+      "variables_requeridas": [
+        "tension_diastolica"
+      ],
+      "accion": "ROJO_INMEDIATO",
+      "estado": "ACTIVA",
+      "fuente": "Crisis hipertensiva: PAS >180 y/o PAD >120 mmHg (F8).",
+      "verificacion": "V1",
+      "notas": "Ver decision_diseno.",
+      "decision_diseno": {
+        "verificacion": "V3",
+        "nota": "Decision de diseno: ROJO conservador aunque ACC/AHA distingue urgencia de emergencia. Los falsos positivos son preferibles a los falsos negativos en un sistema de cribado."
+      }
+    },
+    {
+      "id": "SG-003",
+      "nombre": "PAS baja (hipotension)",
+      "condicion": "tension_sistolica < 90",
+      "variables_requeridas": [
+        "tension_sistolica"
+      ],
+      "accion": "ROJO_INMEDIATO",
+      "estado": "ACTIVA",
+      "fuente": "CURB-65: PAS <90 mmHg (Lim et al., Thorax 2003, PMID 12728155; funcion de referencia en F1). NEWS2 puntua el extremo bajo de PAS como parametro rojo (banda <=90, F4 para el limite de banda).",
+      "verificacion": "V1",
+      "notas": "El encargo fija <90; NEWS2 usa <=90. Difieren solo en el valor 90. Se respeta el encargo."
+    },
+    {
+      "id": "SG-004",
+      "nombre": "Frecuencia cardiaca extrema",
+      "condicion": "ocr_pulso <= 40 || ocr_pulso >= 131",
+      "variables_requeridas": [
+        "ocr_pulso"
+      ],
+      "accion": "ROJO_INMEDIATO",
+      "estado": "ACTIVA",
+      "fuente": "NEWS2 (RCP 2017): bandas de pulso <=40 y >=131 (limites de banda leidos en F4). Que ambas bandas puntuen 3 es de memoria.",
+      "verificacion": "V2",
+      "notas": "NEWS2 pide revision urgente, no necesariamente emergencia. Ver decision_diseno.",
+      "decision_diseno": {
+        "verificacion": "V3",
+        "nota": "Decision de diseno: ROJO conservador. El pulso viene de OCR/BLE sin contexto de reposo. El coste de un falso positivo es menor que el de un falso negativo."
+      }
+    },
+    {
+      "id": "SG-005",
+      "nombre": "Indice de shock critico",
+      "condicion": "indice_shock != null && indice_shock >= 1.0",
+      "variables_requeridas": [
+        "ocr_pulso",
+        "tension_sistolica"
+      ],
+      "accion": "ROJO_INMEDIATO",
+      "estado": "ACTIVA",
+      "fuente": "F6: SI >1.0 ampliamente asociado a mayor mortalidad; rango normal 0.5-0.7. F3: >0.7 se considera positivo.",
+      "verificacion": "V1",
+      "notas": "La fuente dice >1.0; el encargo fija >=1.0 (aprobado). F6 advierte: pobre sensibilidad, afectado por betabloqueantes y edad avanzada; nunca debe usarse por si solo para descartar enfermedad critica."
+    },
+    {
+      "id": "SG-006",
+      "nombre": "Hipoglucemia clinicamente significativa",
+      "condicion": "ocr_glucosa < 54",
+      "variables_requeridas": [
+        "ocr_glucosa"
+      ],
+      "accion": "ROJO_INMEDIATO",
+      "estado": "ACTIVA",
+      "fuente": "ADA: nivel 2 = glucosa <54 mg/dL (F7).",
+      "verificacion": "V1",
+      "notas": "Ver decision_diseno.",
+      "decision_diseno": {
+        "verificacion": "V3",
+        "nota": "Decision de diseno: se evalua el nivel 2 ADA (<54 mg/dL), evaluable con el contrato 1.2.0. El nivel 3 ADA (alteracion mental/estado fisico) no es completamente evaluable; se indica en explicacion."
+      }
+    },
+    {
+      "id": "SG-007",
+      "nombre": "Hipoxemia",
+      "condicion": "spo2 < 92",
+      "variables_requeridas": [
+        "spo2"
+      ],
+      "accion": "ROJO_INMEDIATO",
+      "estado": "ACTIVA",
+      "fuente": "Umbral del encargo (V3). Coherente con la banda NEWS2 de SpO2 escala 1 <=91 (limite de banda en F4).",
+      "verificacion": "V3",
+      "notas": "Ver decision_diseno (escala 2 de SpO2 no implementada).",
+      "decision_diseno": {
+        "verificacion": "V3",
+        "nota": "Decision de diseno: solo se implementa escala 1 de SpO2. Pacientes con objetivo 88-92% (EPOC) pueden dar falsos ROJOS; se advierte en explicacion."
+      }
+    },
+    {
+      "id": "SG-008",
+      "nombre": "Taquipnea",
+      "condicion": "frecuencia_respiratoria > 25",
+      "variables_requeridas": [
+        "frecuencia_respiratoria"
+      ],
+      "accion": "ROJO_INMEDIATO",
+      "estado": "ACTIVA",
+      "fuente": "Umbral del encargo (V3). NEWS2: banda de FR >=25 (F4).",
+      "verificacion": "V3",
+      "notas": "El encargo fija >25 y NEWS2 delimita >=25. FR = 25 no dispara SG-008 pero si puntua 3 en NEWS2, lo que da AMARILLO minimo."
+    },
+    {
+      "id": "SG-009",
+      "nombre": "Hipoxemia con taquipnea",
+      "condicion": "spo2 < 92 && frecuencia_respiratoria > 25",
+      "variables_requeridas": [
+        "spo2",
+        "frecuencia_respiratoria"
+      ],
+      "accion": "ROJO_INMEDIATO",
+      "estado": "ACTIVA",
+      "fuente": "Combinacion critica del encargo (V3).",
+      "verificacion": "V3",
+      "notas": "Redundante con SG-007 y SG-008. Se mantiene porque el encargo la pide."
+    },
+    {
+      "id": "SG-010",
+      "nombre": "Ictus agudo (FAST)",
+      "condicion": "sintoma_asimetria_facial == true || sintoma_debilidad_brazo == true || sintoma_dificultad_habla == true",
+      "variables_requeridas": [
+        "sintoma_asimetria_facial",
+        "sintoma_debilidad_brazo",
+        "sintoma_dificultad_habla"
+      ],
+      "accion": "ROJO_INMEDIATO",
+      "estado": "ACTIVA",
+      "fuente": "MedOrqis Sentinel Emergency Red Flag: ictus agudo (FAST) (F2). Criterios de cara, brazo y habla segun Cincinnati Prehospital Stroke Scale (Kothari et al., Ann Emerg Med 1999, PMID 10092713; en F1 como cincinnati_stroke: cualquier hallazgo anormal).",
+      "verificacion": "V1",
+      "notas": "Se leyo el nombre de la red flag y de la escala, no su codigo. El inicio subito del cuadro no esta en el contrato. deglucion_anomalia no es criterio FAST y no se usa."
+    },
+    {
+      "id": "SG-011",
+      "nombre": "Dolor toracico (sospecha de SCA)",
+      "condicion": "sintoma_dolor_toracico == true",
+      "variables_requeridas": [
+        "sintoma_dolor_toracico"
+      ],
+      "accion": "ROJO_INMEDIATO",
+      "estado": "ACTIVA",
+      "fuente": "MedOrqis Sentinel Emergency Red Flag: dolor toracico opresivo (SCA) (F2).",
+      "verificacion": "V1",
+      "notas": "La pregunta de onboarding DEBE redactarse como 'dolor opresivo o intenso'. Si el usuario responde que si, es ROJO.",
+      "aprobacion": "V3: aprobado por el arquitecto el 2026-12-14"
+    },
+    {
+      "id": "SG-012",
+      "nombre": "Anafilaxia",
+      "condicion": "sintoma_reaccion_alergica_grave == true",
+      "variables_requeridas": [
+        "sintoma_reaccion_alergica_grave"
+      ],
+      "accion": "ROJO_INMEDIATO",
+      "estado": "ACTIVA",
+      "fuente": "MedOrqis Sentinel Emergency Red Flag: anafilaxia (F2).",
+      "verificacion": "V1",
+      "notas": "La definicion clinica exacta de anafilaxia de MedOrqis no se pudo leer (solo el nombre de la red flag). El texto de la pregunta de onboarding debe validarlo un clinico. Un Boolean sin responder es null: la regla es NO_EVALUABLE, no 'sin alergia'.",
+      "aprobacion": "V3: activada por el arquitecto el 2026-12-14 con la variable sintoma_reaccion_alergica_grave (contrato 1.2.0)"
+    },
+    {
+      "id": "SG-013",
+      "nombre": "Shock septico (sospecha)",
+      "condicion": "sintoma_infeccion_sospechada == true && tension_sistolica < 90",
+      "variables_requeridas": [
+        "sintoma_infeccion_sospechada",
+        "tension_sistolica"
+      ],
+      "accion": "ROJO_INMEDIATO",
+      "estado": "ACTIVA",
+      "fuente": "MedOrqis Sentinel Emergency Red Flag: shock septico (F2). Combinacion propuesta por Claude y aprobada.",
+      "verificacion": "V3",
+      "notas": "Sepsis-3 define shock septico con vasopresores y lactato >2 mmol/L, imposibles aqui. Esta regla es redundante con SG-003 (PAS <90 ya es ROJO); su valor es dar el motivo 'sospecha de shock septico' a la explicacion."
+    },
+    {
+      "id": "SG-014",
+      "nombre": "Anticoagulacion con sangrado activo",
+      "condicion": "toma_anticoagulantes == true && sintoma_sangrado_activo == true",
+      "variables_requeridas": [
+        "toma_anticoagulantes",
+        "sintoma_sangrado_activo"
+      ],
+      "accion": "ROJO_INMEDIATO",
+      "estado": "ACTIVA",
+      "fuente": "MedOrqis Sentinel Emergency Red Flag: anticoagulacion + sangrado activo (F2).",
+      "verificacion": "V1",
+      "notas": "Solo se leyo el nombre de la red flag."
+    }
+  ],
+  "salida_motor": {
+    "campos_obligatorios": [
+      "nivel_alerta",
+      "motivo_regla_id",
+      "cobertura",
+      "reglas_no_evaluables",
+      "variables_faltantes",
+      "scores_indeterminados"
+    ],
+    "valores_nivel_alerta": [
+      "VERDE",
+      "AMARILLO",
+      "ROJO",
+      "INDETERMINADO",
+      "ABSTENCION_MENOR"
+    ],
+    "aclaracion": "INDETERMINADO y ABSTENCION_MENOR son estados internos. Nunca se presentan como VERDE.",
+    "cobertura": {
+      "variables_clave_constantes": [
+        "tension_sistolica",
+        "tension_diastolica",
+        "ocr_pulso",
+        "frecuencia_respiratoria",
+        "spo2",
+        "temperatura"
+      ],
+      "variables_clave_sintomas": [
+        "sintoma_dolor_toracico",
+        "sintoma_asimetria_facial",
+        "sintoma_debilidad_brazo",
+        "sintoma_dificultad_habla",
+        "sintoma_infeccion_sospechada",
+        "toma_anticoagulantes",
+        "sintoma_sangrado_activo",
+        "sintoma_reaccion_alergica_grave"
+      ],
+      "COMPLETA": "edad valida (>=18) y las 6 constantes, los 8 sintomas y las 2 variables de estado (conciencia y oxigeno suplementario) conocidos y validos.",
+      "PARCIAL": "edad valida (>=18) y al menos 4 de las 6 constantes conocidas y validas.",
+      "MINIMA": "Cualquier otro caso.",
+      "verificacion": "V3",
+      "notas": "PARCIAL (4 de 6) aprobado por el arquitecto el 2026-12-14. Ampliacion de COMPLETA con sintoma_reaccion_alergica_grave, nivel_conciencia_acvpu y oxigeno_suplementario (consecuencia directa del contrato 1.2.0): confirmada por el arquitecto el 2026-12-15.",
+      "variables_clave_estado": [
+        "nivel_conciencia_acvpu",
+        "oxigeno_suplementario"
+      ]
+    },
+    "regla_nivel_final": [
+      "SI edad != null && edad < 18 ENTONCES nivel_alerta = ABSTENCION_MENOR.",
+      "SI alguna regla ACTIVA del Safety Gate se dispara ENTONCES nivel_alerta = ROJO.",
+      "EN OTRO CASO nivel = max(severidad) entre: nivel de cada score RESUELTO, nivel_minimo_garantizado de cada score INDETERMINADO, y nivel de cada regla de correlacion disparada. Orden: VERDE < AMARILLO < ROJO.",
+      "SI nivel == VERDE y (edad == null o cobertura == MINIMA) ENTONCES nivel_alerta = INDETERMINADO.",
+      "SI nivel == VERDE y cobertura es PARCIAL o COMPLETA ENTONCES nivel_alerta = VERDE y se informan scores_indeterminados. La explicacion debe decir 'no se detectaron senales de alerta con los datos disponibles', nunca 'estas sano'."
+    ],
+    "verificacion": "V3",
+    "notas": "Con el contrato 1.2.0 NEWS2 puede resolverse como VERDE (si conciencia y oxigeno son conocidos). SIRS no puede resolverse como VERDE porque leucocitos es laboratorio y PaCO2 no esta en el contrato, asi que un VERDE puede seguir llevando SIRS en scores_indeterminados."
+  },
+  "rangos_normales_referencia": [
+    {
+      "variable": "ocr_pulso",
+      "min": 60,
+      "max": 100,
+      "unidad": "bpm",
+      "fuente": "Pulso adulto en reposo 60-100 (F9)",
+      "verificacion": "V1",
+      "notas": "Fuente: libro Open RN, no el paquete open-nursing-core-ig."
+    },
+    {
+      "variable": "tension_arterial",
+      "normal": "<=120/80 mmHg",
+      "elevada_etapa_2": ">=140/>=90 mmHg",
+      "fuente": "F8",
+      "verificacion": "V1"
+    },
+    {
+      "variable": "ocr_glucosa",
+      "min": null,
+      "max": null,
+      "unidad": "mg/dL",
+      "fuente": "Sin fuente verificada",
+      "verificacion": "V4",
+      "notas": "Sin fuente verificada: se deja sin rango. Aceptado por el arquitecto. [REVISAR]"
+    }
+  ],
+  "variables_sin_regla": [
+    {
+      "variable": "voz_rms",
+      "motivo": "Sin umbral en el contrato ni en las fuentes."
+    },
+    {
+      "variable": "voz_hnr",
+      "motivo": "El contrato da referencias (>20 normal, <15 ronquera) pero ninguna regla las usa."
+    },
+    {
+      "variable": "vision_perclos",
+      "motivo": "El contrato da fatiga severa >0.40 pero ninguna regla lo usa."
+    },
+    {
+      "variable": "vision_tension_mandibular",
+      "motivo": "Sin umbral."
+    },
+    {
+      "variable": "sueno_eventos_ronquido",
+      "motivo": "Sin umbral."
+    },
+    {
+      "variable": "sueno_pausas_respiratorias",
+      "motivo": "Sin umbral."
+    },
+    {
+      "variable": "sueno_movimientos",
+      "motivo": "Sin umbral."
+    },
+    {
+      "variable": "unas_palidez",
+      "motivo": "Sin umbral ni fuente."
+    },
+    {
+      "variable": "ojos_vasos_densidad",
+      "motivo": "Sin umbral."
+    },
+    {
+      "variable": "tos_frecuencia",
+      "motivo": "Sin umbral."
+    },
+    {
+      "variable": "deglucion_anomalia",
+      "motivo": "Sin umbral. Disfagia nueva puede ser un signo neurologico."
+    },
+    {
+      "variable": "ocr_colesterol",
+      "motivo": "Sin umbral ni regla. No es un dato de triaje agudo."
+    },
+    {
+      "variable": "ble_peso",
+      "motivo": "Sin umbral. No hay altura en el contrato, no se puede calcular IMC."
+    }
+  ],
+  "fuentes_no_localizadas": [
+    {
+      "fuente": "open-nursing-core-ig (Python)",
+      "estado": "NO LOCALIZADA. No se extrajo su tabla {min, max, unidad}.",
+      "sustituto_usado": "Open RN, Nursing Skills (F9) para el pulso; tabla de signos vitales (F8) para tension arterial."
+    },
+    {
+      "fuente": "TriageGuard (Python, Apache 2.0)",
+      "estado": "NO LOCALIZADA como libreria Python de scores. El unico TriageGuard hallado (github.com/firmdura/triageguard) es una libreria Go para firmware, sin relacion.",
+      "sustituto_usado": "Shock Index segun F3 y F6. SIRS segun F5."
+    },
+    {
+      "fuente": "Codigo fuente de MedOrqis y bounded-calcs",
+      "estado": "NO LEIDO. Solo documentacion publica (README, PyPI, notas de release).",
+      "sustituto_usado": "Nombres de red flags, limites fisiologicos publicados y la funcion de referencia de CURB-65 del README (F1, F2)."
+    },
+    {
+      "fuente": "Tabla de puntos por banda de NEWS2 (RCP 2017)",
+      "estado": "Los limites de banda se leyeron en F4; los PUNTOS por banda no se pudieron recuperar (grafico ilegible en texto).",
+      "sustituto_usado": "Puntos de memoria (V2). Reglas explicitamente leidas: oxigeno suplementario suma 2, confusion nueva puntua 3, parametro unico en 3 = puntuacion roja, 5-6 medio, >=7 alto."
+    }
+  ],
+  "changelog_v1_0_0_final": [
+    "Contrato ampliado a 1.1.0 con 11 variables.",
+    "SG-007 a SG-011, SG-013 y SG-014 pasan a ACTIVA. SG-012 sigue INACTIVA (falta variable de alergia).",
+    "SG-005 y SG-006 suben de V2 a V1 (F6, F7).",
+    "SG-011 usa la variable sintoma_dolor_toracico del contrato aprobado.",
+    "PRE-001 pasa a ACTIVA.",
+    "salida_motor define cobertura COMPLETA|PARCIAL|MINIMA, INDETERMINADO y regla_nivel_final."
+  ],
+  "casos_prueba": {
+    "nota": "Safety Gate: reglas disparadas. Una regla con alguna variable requerida null es NO_EVALUABLE y no figura (SG-010 se evalua por OR). Generados por una implementacion de referencia en Python a partir de estos archivos. Verifican coherencia interna, no validez clinica. Deben reproducirse en Kotlin.",
+    "casos": [
+      {
+        "nombre": "sano_completo",
+        "entrada": {
+          "edad": 40,
+          "frecuencia_respiratoria": 14,
+          "spo2": 97,
+          "temperatura": 36.8,
+          "tension_sistolica": 120,
+          "tension_diastolica": 80,
+          "ocr_pulso": 70,
+          "nivel_conciencia_acvpu": "Alert",
+          "oxigeno_suplementario": false
+        },
+        "safety_gate_disparadas": []
+      },
+      {
+        "nombre": "sano_sin_conciencia_ni_oxigeno",
+        "entrada": {
+          "edad": 40,
+          "frecuencia_respiratoria": 14,
+          "spo2": 97,
+          "temperatura": 36.8,
+          "tension_sistolica": 120,
+          "tension_diastolica": 80,
+          "ocr_pulso": 70
+        },
+        "safety_gate_disparadas": []
+      },
+      {
+        "nombre": "oxigeno_suplementario_true",
+        "entrada": {
+          "edad": 40,
+          "frecuencia_respiratoria": 14,
+          "spo2": 97,
+          "temperatura": 36.8,
+          "tension_sistolica": 120,
+          "tension_diastolica": 80,
+          "ocr_pulso": 70,
+          "nivel_conciencia_acvpu": "Alert",
+          "oxigeno_suplementario": true
+        },
+        "safety_gate_disparadas": []
+      },
+      {
+        "nombre": "conciencia_cvpu",
+        "entrada": {
+          "edad": 40,
+          "frecuencia_respiratoria": 14,
+          "spo2": 97,
+          "temperatura": 36.8,
+          "tension_sistolica": 120,
+          "tension_diastolica": 80,
+          "ocr_pulso": 70,
+          "nivel_conciencia_acvpu": "CVPU",
+          "oxigeno_suplementario": false
+        },
+        "safety_gate_disparadas": []
+      },
+      {
+        "nombre": "conciencia_valor_invalido",
+        "entrada": {
+          "edad": 40,
+          "frecuencia_respiratoria": 14,
+          "spo2": 97,
+          "temperatura": 36.8,
+          "tension_sistolica": 120,
+          "tension_diastolica": 80,
+          "ocr_pulso": 70,
+          "nivel_conciencia_acvpu": "alerta",
+          "oxigeno_suplementario": false
+        },
+        "safety_gate_disparadas": []
+      },
+      {
+        "nombre": "news2_medio_5_6",
+        "entrada": {
+          "edad": 50,
+          "frecuencia_respiratoria": 22,
+          "spo2": 94,
+          "temperatura": 38.5,
+          "tension_sistolica": 105,
+          "tension_diastolica": 70,
+          "ocr_pulso": 95,
+          "nivel_conciencia_acvpu": "Alert",
+          "oxigeno_suplementario": false
+        },
+        "safety_gate_disparadas": []
+      },
+      {
+        "nombre": "anafilaxia",
+        "entrada": {
+          "edad": 30,
+          "sintoma_reaccion_alergica_grave": true
+        },
+        "safety_gate_disparadas": [
+          "SG-012"
+        ]
+      },
+      {
+        "nombre": "sin_respuesta_alergia",
+        "entrada": {
+          "edad": 30,
+          "sintoma_reaccion_alergica_grave": null
+        },
+        "safety_gate_disparadas": []
+      },
+      {
+        "nombre": "tipo_sepsis",
+        "entrada": {
+          "edad": 70,
+          "frecuencia_respiratoria": 26,
+          "spo2": 91,
+          "temperatura": 38.5,
+          "tension_sistolica": 95,
+          "tension_diastolica": 55,
+          "ocr_pulso": 115,
+          "nivel_conciencia_acvpu": "Alert",
+          "oxigeno_suplementario": false
+        },
+        "safety_gate_disparadas": [
+          "SG-005",
+          "SG-007",
+          "SG-008",
+          "SG-009"
+        ]
+      },
+      {
+        "nombre": "solo_pulso_y_pas",
+        "entrada": {
+          "edad": 30,
+          "tension_sistolica": 110,
+          "ocr_pulso": 100
+        },
+        "safety_gate_disparadas": []
+      },
+      {
+        "nombre": "edad_desconocida",
+        "entrada": {
+          "frecuencia_respiratoria": 14,
+          "tension_sistolica": 120,
+          "ocr_pulso": 70
+        },
+        "safety_gate_disparadas": []
+      },
+      {
+        "nombre": "menor_de_edad",
+        "entrada": {
+          "edad": 12,
+          "tension_sistolica": 120,
+          "ocr_pulso": 70
+        },
+        "safety_gate_disparadas": []
+      },
+      {
+        "nombre": "sirs_dos_presentes",
+        "entrada": {
+          "edad": 45,
+          "temperatura": 39.0,
+          "ocr_pulso": 100
+        },
+        "safety_gate_disparadas": []
+      },
+      {
+        "nombre": "curb65_alto",
+        "entrada": {
+          "edad": 80,
+          "frecuencia_respiratoria": 32,
+          "tension_sistolica": 85,
+          "tension_diastolica": 50,
+          "ocr_pulso": 90,
+          "nivel_conciencia_acvpu": "Alert",
+          "oxigeno_suplementario": false
+        },
+        "safety_gate_disparadas": [
+          "SG-003",
+          "SG-005",
+          "SG-008"
+        ]
+      },
+      {
+        "nombre": "pas_180_limite",
+        "entrada": {
+          "edad": 50,
+          "tension_sistolica": 180,
+          "tension_diastolica": 100,
+          "ocr_pulso": 80
+        },
+        "safety_gate_disparadas": []
+      },
+      {
+        "nombre": "pas_181",
+        "entrada": {
+          "edad": 50,
+          "tension_sistolica": 181,
+          "tension_diastolica": 100,
+          "ocr_pulso": 80
+        },
+        "safety_gate_disparadas": [
+          "SG-001"
+        ]
+      },
+      {
+        "nombre": "fr_25_limite",
+        "entrada": {
+          "edad": 50,
+          "frecuencia_respiratoria": 25,
+          "spo2": 97
+        },
+        "safety_gate_disparadas": []
+      },
+      {
+        "nombre": "fr_26_con_spo2_91",
+        "entrada": {
+          "edad": 50,
+          "frecuencia_respiratoria": 26,
+          "spo2": 91
+        },
+        "safety_gate_disparadas": [
+          "SG-007",
+          "SG-008",
+          "SG-009"
+        ]
+      },
+      {
+        "nombre": "glucosa_53",
+        "entrada": {
+          "edad": 50,
+          "ocr_glucosa": 53
+        },
+        "safety_gate_disparadas": [
+          "SG-006"
+        ]
+      },
+      {
+        "nombre": "anticoagulado_con_sangrado",
+        "entrada": {
+          "edad": 60,
+          "toma_anticoagulantes": true,
+          "sintoma_sangrado_activo": true
+        },
+        "safety_gate_disparadas": [
+          "SG-014"
+        ]
+      },
+      {
+        "nombre": "ictus_asimetria",
+        "entrada": {
+          "edad": 60,
+          "sintoma_asimetria_facial": true,
+          "sintoma_debilidad_brazo": false,
+          "sintoma_dificultad_habla": false
+        },
+        "safety_gate_disparadas": [
+          "SG-010"
+        ]
+      },
+      {
+        "nombre": "dolor_toracico",
+        "entrada": {
+          "edad": 60,
+          "sintoma_dolor_toracico": true
+        },
+        "safety_gate_disparadas": [
+          "SG-011"
+        ]
+      }
+    ]
+  },
+  "changelog_v1_1_0_final": [
+    "Contrato de datos ampliado a 1.2.0: sintoma_reaccion_alergica_grave, nivel_conciencia_acvpu, oxigeno_suplementario.",
+    "SG-012 pasa a ACTIVA.",
+    "SG-011: nota de redaccion de onboarding aprobada.",
+    "V4 a V3: rangos de plausibilidad (diastolica, pulso, glucosa, SpO2, temperatura, edad), cobertura PARCIAL 4 de 6, comportamiento con edad desconocida y ABSTENCION_MENOR.",
+    "COMPLETA ampliada con las variables del contrato 1.2.0 (V4).",
+    "Siguen en V4: VAL-001 (PAD < PAS), rango normal de glucosa (sin fuente) y la ampliacion de COMPLETA."
+  ],
+  "changelog_v1_1_1_final": [
+    "VAL-001 (PAD < PAS): V4 a V3, confirmado por el arquitecto.",
+    "COMPLETA ampliada (edad >=18 + 6 constantes + 8 sintomas + 2 estado): V4 a V3, confirmada por el arquitecto. eliminado.",
+    "Sin cambios en las reglas SG-001 a SG-014 ni en los limites fisiologicos.",
+    "Sigue en V4: rango normal de glucosa (sin fuente verificada). Se deja sin rango."
+  ],
+  "variables_sin_regla_nota": "Lista informativa de variables capturadas sin regla asociada.",
+  "changelog_v1_1_2_final": [
+    "Lista A a V3 como decision de diseno del arquitecto: SG-001, SG-002, SG-004, SG-006, escala 2 de SpO2 (SG-007), conversion de urea, variables sin regla, COR-001 a COR-005.",
+    "Lista B consolidada en meta.estado_revision.items_pendientes_clinica; se eliminan los [REVISAR] dispersos.",
+    "Se conserva un unico [REVISAR]: rango normal de glucosa (sin fuente).",
+    "Sin cambios numericos ni de logica."
+  ]
+}
