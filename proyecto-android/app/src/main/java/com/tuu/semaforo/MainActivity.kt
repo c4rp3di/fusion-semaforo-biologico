@@ -56,6 +56,14 @@ class MainActivity : Activity() {
         }
         cont.addView(btnOCR)
 
+        // Bloque 4.2 B1: instalacion del modelo de explicacion (MedPsy)
+        val btnAjustes = Button(this)
+        btnAjustes.text = "Ajustes: modelo de explicación"
+        btnAjustes.setOnClickListener {
+            startActivity(Intent(this, AjustesActivity::class.java))
+        }
+        cont.addView(btnAjustes)
+
         estado = marca
         setContentView(cont)
 

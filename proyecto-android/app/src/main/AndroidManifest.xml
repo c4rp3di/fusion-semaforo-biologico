@@ -40,6 +40,10 @@
             android:name=".ImportadorOCRActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".AjustesActivity"
+            android:exported="false" />
+
         <service
             android:name=".PercepcionService"
             android:exported="false"
