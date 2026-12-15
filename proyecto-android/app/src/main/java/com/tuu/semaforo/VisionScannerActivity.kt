@@ -2,6 +2,7 @@ package com.tuu.semaforo
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.BuildConfig
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.Handler
@@ -41,6 +42,7 @@ class VisionScannerActivity : ComponentActivity() {
 
     private var captura: ImageCapture? = null
     private var camara: Camera? = null
+    private var proveedor: ProcessCameraProvider? = null
     private var frontal = false
     private var linterna = false
     private var zona = "piel"
@@ -110,7 +112,6 @@ class VisionScannerActivity : ComponentActivity() {
         ui.addView(resultado)
 
         setContentView(ui)
-        arrancarCamara()
     }
 
     private fun arrancarCamara() {
@@ -118,6 +119,7 @@ class VisionScannerActivity : ComponentActivity() {
         future.addListener({
             try {
                 val provider = future.get()
+                proveedor = provider
                 val preview = Preview.Builder().build()
                 preview.setSurfaceProvider(previewView.surfaceProvider)
                 val casoCaptura = ImageCapture.Builder().build()
@@ -180,15 +182,45 @@ class VisionScannerActivity : ComponentActivity() {
     private fun procesar(bmp: Bitmap) {
         Thread {
             val json = OjoClinicoModel.analizar(bmp, zona)
+            if (BuildConfig.DEBUG) {
+                Log.d("Semaforo", "OJO dsp=" + json) // solo numeros del contrato
+            }
             bmp.recycle() // privacidad visual: la imagen muere aqui
             BuzonCentral.insertar(applicationContext, json)
             hiloPrincipal.post { resultado.text = json }
         }.start()
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
+    override fun onResume() {
+        super.onResume()
+        arrancarCamara()
+    }
+
+    override fun onPause() {
+        // Orden del blueprint 4.2 Fase A: apagar torch -> stopRepeating ->
+        // unbindAll (cierra la sesion) -> soltar referencias, ANTES de que
+        // el ciclo de vida suelte la Surface (evita "Device error 3" y
+        // "BufferQueue has been abandoned" del logcat del APK #64).
         apagarLinterna()
+        soltarCamara()
+        super.onPause()
+    }
+
+    private fun soltarCamara() {
+        try { camara?.cameraControl?.stopRepeating() } catch (e: Exception) {
+            Log.w(TAG, "stopRepeating: " + e.message)
+        }
+        try { proveedor?.unbindAll() } catch (e: Exception) {
+            Log.w(TAG, "unbindAll: " + e.message)
+        }
+        captura = null
+        camara = null
+        proveedor = null
+    }
+
+    override fun onDestroy() {
+        soltarCamara()
+        super.onDestroy()
         OjoClinicoModel.liberar() // regla de memoria del blueprint
     }
 }
