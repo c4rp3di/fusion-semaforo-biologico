@@ -20,6 +20,7 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.activity.ComponentActivity
 import androidx.camera.view.PreviewView
 import java.util.concurrent.Executor
 
