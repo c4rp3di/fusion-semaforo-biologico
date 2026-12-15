@@ -167,7 +167,7 @@ class TriajeEngineTest {
         val n = score(p, "NEWS2")
         assertEquals(2, n.scoreMin); assertEquals(16, n.scoreMax)
         assertEquals(0.909, score(p, "SHOCK_INDEX").indice!!, 0.001)
-        assertEquals("AMARILLO", score(p, "SHOCK_INDEX").nivel)
+        assertEquals("AMARILLO", score(p, "SHOCK_INDEX").nivelMin)
     }
 
     @Test fun c11_edad_desconocida() {
