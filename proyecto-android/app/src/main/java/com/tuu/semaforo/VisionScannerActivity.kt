@@ -1,7 +1,6 @@
 package com.tuu.semaforo
 
 import android.Manifest
-import androidx.activity.ComponentActivity
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Bundle
@@ -14,19 +13,21 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.activity.ComponentActivity
 import androidx.camera.view.PreviewView
 import java.util.concurrent.Executor
 
 /**
  * Bloque 3.5, modulo 3.1: "Ojo Clinico".
- * Escaneo visual SOBRE DEMANDA: camara trasera + boton de captura.
+ * Escaneo visual SOBRE DEMANDA: camara (frontal o trasera, seleccionable,
+ * con linterna para la trasera) + boton de captura.
  * La imagen vive en RAM (Bitmap), se analiza y se destruye; del analisis
  * solo queda el JSON de contrato en el Buzon Central cifrado.
  * El modelo se carga en onCreate y se libera en onDestroy.
@@ -39,6 +40,9 @@ class VisionScannerActivity : ComponentActivity() {
     }
 
     private var captura: ImageCapture? = null
+    private var camara: Camera? = null
+    private var frontal = false
+    private var linterna = false
     private var zona = "piel"
     private lateinit var previewView: PreviewView
     private lateinit var resultado: TextView
@@ -75,6 +79,26 @@ class VisionScannerActivity : ComponentActivity() {
         }
         ui.addView(filaZonas)
 
+        val filaControles = LinearLayout(this)
+        filaControles.orientation = LinearLayout.HORIZONTAL
+
+        val cambiar = Button(this)
+        cambiar.text = "Cambiar cámara"
+        cambiar.setOnClickListener {
+            apagarLinterna()
+            frontal = !frontal
+            arrancarCamara()
+        }
+        filaControles.addView(cambiar, LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        val flash = Button(this)
+        flash.text = "Linterna"
+        flash.setOnClickListener { alternarLinterna() }
+        filaControles.addView(flash, LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        ui.addView(filaControles)
+
         val capturar = Button(this)
         capturar.text = "Capturar y analizar"
         capturar.setOnClickListener { capturarFoto() }
@@ -99,14 +123,32 @@ class VisionScannerActivity : ComponentActivity() {
                 val casoCaptura = ImageCapture.Builder().build()
                 captura = casoCaptura
                 provider.unbindAll()
-                provider.bindToLifecycle(
-                    this@VisionScannerActivity,
-                    CameraSelector.DEFAULT_BACK_CAMERA, preview, casoCaptura)
+                val selector = if (frontal) CameraSelector.DEFAULT_FRONT_CAMERA
+                               else CameraSelector.DEFAULT_BACK_CAMERA
+                camara = provider.bindToLifecycle(
+                    this@VisionScannerActivity, selector, preview, casoCaptura)
             } catch (e: Exception) {
                 Log.e(TAG, "camara no disponible: " + e.message)
                 resultado.text = "Camara no disponible: " + e.message
             }
         }, execPrincipal)
+    }
+
+    private fun alternarLinterna() {
+        val c = camara ?: return
+        linterna = !linterna
+        try {
+            c.cameraControl.enableTorch(linterna)
+        } catch (e: Exception) {
+            linterna = false
+            Toast.makeText(this, "Esta cámara no tiene linterna", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun apagarLinterna() {
+        if (!linterna) return
+        try { camara?.cameraControl?.enableTorch(false) } catch (e: Exception) { /* ya apagada */ }
+        linterna = false
     }
 
     private fun capturarFoto() {
@@ -146,6 +188,7 @@ class VisionScannerActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        apagarLinterna()
         OjoClinicoModel.liberar() // regla de memoria del blueprint
     }
 }
