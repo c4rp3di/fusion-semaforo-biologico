@@ -303,7 +303,6 @@ class TriajeEngineTest {
     }
 
     @Test fun k07_cor005_limite_exacto_070() {
-        val p = d(mapOf("edad" to 40, "piel_riesgo_maligno" to 0.8, "piel_calidadFoto" to null))
         val p2 = d(mapOf("edad" to 40, "piel_riesgo_maligno" to 0.8, "piel_calidad_foto" to 0.70))
         val c = cor(p2, "COR-005")
         assertTrue(c.disparada); assertEquals("AMARILLO", c.nivelAlerta)
