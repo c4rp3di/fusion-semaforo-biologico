@@ -181,7 +181,9 @@ class VisionScannerActivity : ComponentActivity() {
     private fun procesar(bmp: Bitmap) {
         Thread {
             val json = OjoClinicoModel.analizar(bmp, zona)
-            if (BuildConfig.DEBUG) {
+            val debug = (applicationInfo.flags and
+                android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            if (debug) {
                 Log.d("Semaforo", "OJO dsp=" + json) // solo numeros del contrato
             }
             bmp.recycle() // privacidad visual: la imagen muere aqui
@@ -206,9 +208,7 @@ class VisionScannerActivity : ComponentActivity() {
     }
 
     private fun soltarCamara() {
-        try { camara?.cameraControl?.stopRepeating() } catch (e: Exception) {
-            Log.w(TAG, "stopRepeating: " + e.message)
-        }
+        // CameraX: unbindAll detiene las sesiones y libera la Surface de forma ordenada
         try { proveedor?.unbindAll() } catch (e: Exception) {
             Log.w(TAG, "unbindAll: " + e.message)
         }
