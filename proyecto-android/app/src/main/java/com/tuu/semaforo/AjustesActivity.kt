@@ -12,7 +12,12 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import android.os.SystemClock
+import android.util.Log
 import com.tuu.semaforo.medpsy.MedPsyExplainer
+import com.tuu.semaforo.medpsy.TextosFijos
+import com.tuu.semaforo.triaje.DatosPaciente
+import com.tuu.semaforo.triaje.TriajeEngine
 import com.tuu.semaforo.medpsy.ModelInstaller
 import java.io.File
 
@@ -58,6 +63,20 @@ class AjustesActivity : Activity() {
         boton.text = "Instalar modelo MedPsy…"
         boton.setOnClickListener { elegirFichero() }
         cont.addView(boton)
+
+        val salida = TextView(this)
+        salida.textSize = 13f
+        cont.addView(salida)
+
+        val btnProbar = Button(this)
+        btnProbar.text = "Probar explicación (caso sepsis de ejemplo)"
+        btnProbar.setOnClickListener { probarExplicacion(salida) }
+        cont.addView(btnProbar)
+
+        val btnProbarVerde = Button(this)
+        btnProbarVerde.text = "Probar explicación (caso sano de ejemplo)"
+        btnProbarVerde.setOnClickListener { probarExplicacion(salida, sano = true) }
+        cont.addView(btnProbarVerde)
 
         setContentView(cont)
         refrescarEstado()
@@ -105,6 +124,59 @@ class AjustesActivity : Activity() {
             hiloPrincipal.post {
                 Toast.makeText(this, r.mensaje, Toast.LENGTH_LONG).show()
                 refrescarEstado()
+            }
+        }.start()
+    }
+
+    // ---- Bloque 4.2: prueba de MedPsy con un ResultadoTriaje real del motor ----
+    // Fase B en dispositivo: textos fijos + salida MedPsy o fallback, con
+    // metricas de carga/inferencia en el log (tag Semaforo, solo debug).
+
+    private fun casoEjemplo(sano: Boolean): ResultadoTriaje {
+        val engine = TriajeEngine()
+        return if (sano) engine.evaluar(DatosPaciente(
+            edad = 40, frecuenciaRespiratoria = 14, spo2 = 97, temperatura = 36.8f,
+            tensionSistolica = 120, tensionDiastolica = 80, ocrPulso = 70,
+            nivelConcienciaAcvpu = "Alert", oxigenoSuplementario = false))
+        else engine.evaluar(DatosPaciente(
+            edad = 70, frecuenciaRespiratoria = 26, spo2 = 91, temperatura = 38.5f,
+            tensionSistolica = 95, tensionDiastolica = 55, ocrPulso = 115,
+            nivelConcienciaAcvpu = "Alert", oxigenoSuplementario = false))
+    }
+
+    private fun probarExplicacion(salida: TextView, sano: Boolean = false) {
+        if (!ModelInstaller.modeloInstalado(this)) {
+            Toast.makeText(this, TextosFijos.BANNER_SIN_MODELO, Toast.LENGTH_LONG).show()
+            return
+        }
+        salida.text = "Textos fijos:\n" + TextosFijos.DISCLAIMER + "\nEjecutando MedPsy…"
+        val debug = (applicationInfo.flags and
+            android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        val caso = if (sano) "sano" else "sepsis"
+        Thread {
+            val r = casoEjemplo(sano)
+            val fijos = TextosFijos.texto(r.nivelAlerta)
+            val t0 = SystemClock.elapsedRealtime()
+            val e = MedPsyExplainer().explicar(
+                ModelInstaller.rutaModelo(this), r, emptySet())
+            val cargaMs = SystemClock.elapsedRealtime() - t0
+            if (debug) {
+                Log.d("Semaforo", "MEDPSY caso=$caso nivel=" + r.nivelAlerta +
+                    " fuente=" + e.fuente +
+                    " carga_mas_inferencia_ms=" + cargaMs +
+                    " inputLen=" + MedPsyExplainer.entradaJson(r).length +
+                    " outputLen=" + e.explicacion.length +
+                    " contieneThinkTag=" + e.explicacion.contains("volution"))
+            }
+            hiloPrincipal.post {
+                salida.text =
+                    "Nivel (motor, inmutable): " + r.nivelAlerta + "\n" +
+                    "Textos fijos:\n" + fijos + "\n\n" +
+                    "Fuente: " + e.fuente + "\n" +
+                    "Explicación:\n" + e.explicacion +
+                    (if (e.recomendaciones.isEmpty()) "" else "\n\nRecomendaciones:\n- " +
+                        e.recomendaciones.joinToString("\n- ")) +
+                    "\n\n" + TextosFijos.DISCLAIMER
             }
         }.start()
     }
