@@ -166,7 +166,7 @@ class AjustesActivity : Activity() {
                     " carga_mas_inferencia_ms=" + cargaMs +
                     " inputLen=" + MedPsyExplainer.entradaJson(r).length +
                     " outputLen=" + e.explicacion.length +
-                    " contieneThinkTag=" + e.explicacion.contains("volution"))
+                    " contieneThinkTag=" + e.explicacion.contains("<think>"))
             }
             hiloPrincipal.post {
                 salida.text =
