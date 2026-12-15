@@ -64,6 +64,8 @@ dependencies {
     implementation("org.tensorflow:tensorflow-lite:2.14.0")
     // ComponentActivity (LifecycleOwner) para las actividades satelite
     implementation("androidx.activity:activity-ktx:1.9.2")
+    // Bloque 4.0: pruebas unitarias del motor de triaje (locales, sin red)
+    testImplementation("junit:junit:4.13.2")
     // Bloque 3.5, modulo 3.3: OCR offline (Tesseract nativo; sin red).
     // Bloque 3.5, modulo 3.3: OCR offline (Tesseract nativo; sin red).
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")

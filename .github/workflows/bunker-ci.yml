@@ -103,6 +103,22 @@ jobs:
           gradle -p proyecto-android assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
           exit ${PIPESTATUS[0]}
 
+      - name: Tests unitarios (motor de triaje)
+        run: |
+          gradle -p proyecto-android testDebugUnitTest --tests "*Triaje*" --no-daemon --stacktrace 2>&1 | tee tests.log
+          exit ${PIPESTATUS[0]}
+
+      - name: Diagnostico de tests (solo si falla)
+        if: failure()
+        run: |
+          if [ -f tests.log ]; then
+            grep -nE "FAILED|e: file:|error:" tests.log | head -20 > fallo_tests.txt || true
+            wc -l fallo_tests.txt
+            while IFS= read -r line; do
+              echo "::error::${line:0:250}"
+            done < fallo_tests.txt
+          fi
+
       - name: Diagnostico de fallo nativo (solo si falla)
         if: failure()
         run: |
