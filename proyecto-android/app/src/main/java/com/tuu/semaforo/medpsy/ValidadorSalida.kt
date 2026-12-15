@@ -54,19 +54,24 @@ object ValidadorSalida {
         return if (i < 0 || j <= i) null else s.substring(i, j + 1)
     }
 
+    private const val Q = '"'
+
     private fun stringField(json: String, campo: String): String? {
-        val m = Regex("\\"$campo\\"\\s*:\\s*\\"((?:[^\\\"\\\\]|\\\\.)*)\\"").find(json) ?: return null
+        val patron = Q + campo + Q + "\\s*:\\s*" + Q +
+            "((?:[^" + Q + "\\\\]|\\\\.)*)" + Q
+        val m = Regex(patron).find(json) ?: return null
         return m.groupValues[1]
             .replace("\\n", " ")
-            .replace("\\\"", "\"")
+            .replace("\\" + Q, Q.toString())
             .replace("\\\\", "\\")
     }
 
     private fun arrayField(json: String, campo: String): List<String> {
-        val m = Regex("\\"$campo\\"\\s*:\\s*\\[(.*?)\\]", RegexOption.DOT_MATCHES_ALL).find(json) ?: return emptyList()
-        return Regex("\"((?:[^\\\"\\\\]|\\\\.)*)\"").findAll(m.groupValues[1]).map { it.groupValues[1] }.toList()
+        val patron = Q + campo + Q + "\\s*:\\s*\\[(.*?)\\]"
+        val m = Regex(patron, RegexOption.DOT_MATCHES_ALL).find(json) ?: return emptyList()
+        val patronItem = Q + "((?:[^" + Q + "\\\\]|\\\\.)*)" + Q
+        return Regex(patronItem).findAll(m.groupValues[1]).map { it.groupValues[1] }.toList()
     }
-
     /**
      * Valida la salida cruda del LLM contra el nivel decidido por el motor.
      * datosClave: cifras legitimas (normalizadas) que la salida puede mencionar.
