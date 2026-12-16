@@ -88,20 +88,41 @@ Java_com_tuu_semaforo_NativeIA_generate(JNIEnv * env, jobject, jstring prompt, j
 
     const llama_vocab * vocab = llama_model_get_vocab(g_model);
 
-    std::vector<llama_token> tokens(256);
-    const int n_prompt = llama_tokenize(vocab, text,
-                                        static_cast<int32_t>(strlen(text)),
-                                        tokens.data(),
-                                        static_cast<int32_t>(tokens.size()),
-                                        true, true);
+    // Tokenizacion con buffer dinamico: llama_tokenize devuelve el negativo
+    // de los tokens necesarios si no caben (el prompt de MedPsy pasa de 256).
+    const int32_t len_texto = static_cast<int32_t>(strlen(text));
+    std::vector<llama_token> tokens(512);
+    int n_prompt = llama_tokenize(vocab, text, len_texto,
+                                  tokens.data(),
+                                  static_cast<int32_t>(tokens.size()),
+                                  true, true);
+    if (n_prompt < 0) {
+        tokens.resize(static_cast<size_t>(-n_prompt));
+        n_prompt = llama_tokenize(vocab, text, len_texto,
+                                  tokens.data(),
+                                  static_cast<int32_t>(tokens.size()),
+                                  true, true);
+    }
+    // text se libera AL FINAL: la segunda tokenizacion lo necesita
     env->ReleaseStringUTFChars(prompt, text);
     LOGI("generate: n_prompt=%d max_tokens=%d", n_prompt, max_tokens);
     if (n_prompt <= 0) {
         LOGE("generate: tokenizacion vacia");
         return env->NewStringUTF("");
     }
-    tokens.resize(n_prompt);
-    LOGI("generate: ultimo token del prompt=%d", tokens[n_prompt - 1]);
+    tokens.resize(static_cast<size_t>(n_prompt));
+    LOGI("generate: ultimo token del prompt=%d", tokens[static_cast<size_t>(n_prompt) - 1]);
+
+    // Guard: prompt + generacion no puede pasarse de n_ctx
+    const int n_ctx = static_cast<int>(llama_n_ctx(g_ctx));
+    if (n_prompt >= n_ctx - 1) {
+        LOGE("generate: prompt %d no cabe en n_ctx %d", n_prompt, n_ctx);
+        return env->NewStringUTF("");
+    }
+    if (n_prompt + max_tokens > n_ctx - 1) {
+        max_tokens = n_ctx - 1 - n_prompt;
+        LOGI("generate: max_tokens recortado a %d por n_ctx", max_tokens);
+    }
 
     // Estado limpio en cada peticion (un solo turno).
     llama_memory_clear(llama_get_memory(g_ctx), true);
