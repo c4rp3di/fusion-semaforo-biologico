@@ -133,7 +133,7 @@ object Sanitizador {
             tendencias = tendencias,
             validoHastaMs = validoHasta,
             antiguedadMaxMs = antiguedad,
-            requiereConfirmacionEdad = edadAntiguedad == null ||
+            requiereConfirmacionEdad = edad == null || edadAntiguedad == null ||
                 edadAntiguedad > CatalogoMedidas.CONFIRMACION_EDAD_MS,
             requiereConfirmacionAnticoagulantes = anticoagAntiguedad == null ||
                 anticoagAntiguedad > CatalogoMedidas.CONFIRMACION_ANTICOAGULANTES_MS,
