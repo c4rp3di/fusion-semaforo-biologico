@@ -144,6 +144,13 @@ class TriajeContrato130Test {
         assertEquals(2_000L, r.antiguedadMaxMs)
     }
 
+    @Test fun tipo_incorrecto_se_descarta_sin_llegar_al_motor() {
+        val r = clean("spo2" to m("spo2", "91"))
+        assertNull(r.datos.spo2)
+        assertEquals("TIPO_INVALIDO", r.descartadas["spo2"])
+        assertNull(r.validoHastaMs)
+    }
+
     @Test fun variable_sin_politica_se_descarta() {
         val r = clean("campo_inventado" to Medida(
             valor = 1, timestampMs = now, procedencia = Procedencia.MANUAL, ttlMs = null
