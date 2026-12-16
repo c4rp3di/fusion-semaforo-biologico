@@ -186,7 +186,7 @@ class AjustesActivity : Activity() {
                     " rawLen=" + cruda.length +
                     " terminaEnLlave=$terminaLlave" +
                     " fallbackMotivo=" + (e.fallbackMotivo ?: "-") +
-                    " contieneThinkTag=" + cruda.contains("<think>"))
+                    " contieneThinkTag=" + cruda.contains("<think>")
                 Log.d("Semaforo", linea)
                 diagnostico.append(linea).append('\n')
                 if (cruda.isNotEmpty()) {
