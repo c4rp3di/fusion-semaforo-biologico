@@ -187,7 +187,13 @@ class AjustesActivity : Activity() {
                     " terminaEnLlave=$terminaLlave" +
                     " fallbackMotivo=" + (e.fallbackMotivo ?: "-") +
                     " contieneThinkTag=" + cruda.contains("<think>"))
-                if (cruda.isNotEmpty()) Log.d("Semaforo", "MEDPSY_RAW caso=$caso: " + cruda)
+                Log.d("Semaforo", linea)
+                diagnostico.append(linea).append('\n')
+                if (cruda.isNotEmpty()) {
+                    val lineaRaw = "MEDPSY_RAW caso=$caso: " + cruda
+                    Log.d("Semaforo", lineaRaw)
+                    diagnostico.append(lineaRaw).append('\n')
+                }
             }
             if (e.fuente == "FALLBACK") {
                 hiloPrincipal.post {
