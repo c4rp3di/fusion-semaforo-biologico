@@ -38,6 +38,7 @@ class AjustesActivity : Activity() {
     private lateinit var estado: TextView
     private lateinit var progreso: ProgressBar
     private lateinit var boton: Button
+    private val diagnostico = StringBuilder() // log acumulado para copiar (solo debug)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,6 +79,19 @@ class AjustesActivity : Activity() {
         btnProbarVerde.text = "Probar explicación (caso sano de ejemplo)"
         btnProbarVerde.setOnClickListener { probarExplicacion(salida, sano = true) }
         cont.addView(btnProbarVerde)
+
+        val btnDiag = Button(this)
+        btnDiag.text = "Copiar diagnóstico (debug)"
+        btnDiag.setOnClickListener {
+            if (diagnostico.isEmpty()) {
+                Toast.makeText(this, "Sin diagnóstico aún: ejecuta una prueba", Toast.LENGTH_SHORT).show()
+            } else {
+                val cb = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cb.setPrimaryClip(android.content.ClipData.newPlainText("semaforo-diag", diagnostico.toString()))
+                Toast.makeText(this, "Diagnóstico copiado (" + diagnostico.length + " caracteres)", Toast.LENGTH_SHORT).show()
+            }
+        }
+        cont.addView(btnDiag)
 
         setContentView(cont)
         refrescarEstado()
@@ -164,7 +178,7 @@ class AjustesActivity : Activity() {
             val cruda = e.salidaCruda ?: ""
             if (debug) {
                 val terminaLlave = cruda.trimEnd().endsWith("}")
-                Log.d("Semaforo", "MEDPSY caso=$caso nivel=" + r.nivelAlerta +
+                val linea = "MEDPSY caso=$caso nivel=" + r.nivelAlerta +
                     " fuente=" + e.fuente +
                     " carga_mas_inferencia_ms=" + cargaMs +
                     " inputLen=" + MedPsyExplainer.entradaJson(r).length +
@@ -175,13 +189,13 @@ class AjustesActivity : Activity() {
                     " contieneThinkTag=" + cruda.contains("<think>"))
                 if (cruda.isNotEmpty()) Log.d("Semaforo", "MEDPSY_RAW caso=$caso: " + cruda)
             }
-            if (e.fuente == "FALLBACK" && cruda.isNotEmpty()) {
+            if (e.fuente == "FALLBACK") {
                 hiloPrincipal.post {
                     val caja = TextView(this@AjustesActivity)
                     caja.textSize = 11f
                     caja.setTextIsSelectable(true)
                     caja.text = "Motivo del fallback: " + (e.fallbackMotivo ?: "-") +
-                        "\n\nSalida cruda de MedPsy:\n" + cruda
+                        (if (cruda.isEmpty()) "\n(salida vacía del LLM: mira SemaforoJNI en logcat)" else "\n\nSalida cruda de MedPsy:\n" + cruda)
                     val scroll = android.widget.ScrollView(this@AjustesActivity)
                     scroll.addView(caja)
                     android.app.AlertDialog.Builder(this@AjustesActivity)
