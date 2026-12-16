@@ -1,0 +1,1520 @@
+{
+  "meta": {
+    "artefacto": "scores_clinicos.json",
+    "version": "1.2.4-final",
+    "contrato_datos_version": "1.3.0",
+    "fecha": "2026-12-15",
+    "ia_decide": false,
+    "estado_revision": {
+      "arquitecto": "APROBADO 2026-12-16 (v1.2.4-final)",
+      "revision_clinica_profesional": "PENDIENTE",
+      "items_pendientes_clinica": [
+        "CANONICA: la lista completa vive en triaje_rules.json > meta.estado_revision.items_pendientes_clinica (v1.2.4-final). Todos sus items aplican tambien a este archivo.",
+        "Local (scores): NEWS2 puntos_por_banda, verificados por el arquitecto contra RCP 2017; contraste final con la tabla oficial pendiente.",
+        "Local (scores): conversion de urea de CURB65 y tratamiento de PaCO2 en SIRS: decisiones de diseno V3.",
+        "Local (scores): los scores solo reciben variables vigentes y de procedencia permitida segun triaje_rules.json > contrato_datos_v1_3_0. ocr_colesterol y ble_peso (trend_only) nunca entran en un score (V3).",
+        "Local (scores): SG-014-bis y la confirmacion de anticoagulantes pertenecen al Safety Gate (ROJO inmediato); no modifican ningun score."
+      ]
+    },
+    "aviso": "No es dispositivo medico. Herramienta de apoyo al cribado.",
+    "leyenda_verificacion": {
+      "V1": "Leido en una fuente consultada (ver triaje_rules.json > meta > fuentes_consultadas, F1 a F9). Excepcion documentada: NEWS2 puntos_por_banda, verificado por el arquitecto contra la tabla oficial del RCP 2017.",
+      "V2": "Conocimiento clinico publicado citado de memoria; no recuperable en la verificacion. Contrastar antes de produccion.",
+      "V3": "Definido o aprobado por el arquitecto.",
+      "V4": "Propuesta de Claude pendiente de aprobacion."
+    },
+    "restricciones_para_capa_de_explicacion": [
+      "CURB-65: la explicacion generada por MedPsy NO DEBE mencionar 'neumonia'. Debe usar terminos como 'infeccion respiratoria' o 'cuadro respiratorio'.",
+      "La explicacion nunca eleva ni baja el nivel_alerta decidido por el motor."
+    ]
+  },
+  "motor_unknown": {
+    "origen": "bounded-calcs (F1, MIT): 'Unknown is not normal'. Cada item es PRESENT, ABSENT o UNKNOWN. null u omitido es UNKNOWN y nunca normal. Los items judgment nunca se infieren.",
+    "verificacion": "V1",
+    "tipos_de_item": {
+      "measurement": "Constantes, laboratorio, edad.",
+      "finding": "Hallazgo observable o referido por la persona.",
+      "judgment": "Normalmente lo determina un clinico. En esta app nivel_conciencia_acvpu procede del onboarding (autorreporte o acompanante) por decision del arquitecto. Nunca se infiere de sensores, voz ni texto libre."
+    },
+    "algoritmo": [
+      "1. Para cada item calcular su estado (PRESENT, ABSENT, UNKNOWN) o sus puntos (NEWS2) con las condiciones Kotlin del item.",
+      "2. Para scores de conteo: score_min = numero de items PRESENT. score_max = score_min + numero de items UNKNOWN.",
+      "3. Para NEWS2: score_min = suma de puntos de items conocidos. score_max = score_min + puntos maximos posibles de cada item UNKNOWN.",
+      "4. nivel_min = nivel_desde_score(score_min, hay_rojo_seguro). nivel_max = nivel_desde_score(score_max, hay_rojo_posible).",
+      "5. SI nivel_min == nivel_max ENTONCES resultado = RESUELTO con ese nivel. EN OTRO CASO resultado = INDETERMINADO con nivel_minimo_garantizado = nivel_min.",
+      "6. Devolver siempre: score_min, score_max, resuelto, nivel_min, nivel_max, items_unknown[].",
+      "Orden de severidad: VERDE < AMARILLO < ROJO."
+    ],
+    "kotlin": [
+      "enum class Item { PRESENT, ABSENT, UNKNOWN }",
+      "data class Resultado(val scoreMin: Int, val scoreMax: Int, val nivelMin: Nivel, val nivelMax: Nivel) { val resuelto get() = nivelMin == nivelMax }"
+    ],
+    "aclaracion": "Reimplementacion simple de la logica descrita en el README de bounded-calcs. No se leyo su motor (engine/bounds.py). Equivalente exacto para scores aditivos con items independientes. si se anaden scores con items dependientes.",
+    "verificacion_algoritmo": "V3"
+  },
+  "precondicion_comun": {
+    "id": "PRE-001",
+    "condicion": "edad != null && edad >= 18",
+    "si_no_se_cumple": "edad == null => SAFE_ABSTENTION_DATA_DEFICIT para todos los scores de este archivo (no se calcula nada). edad < 18 => ABSTENCION_MENOR (ver triaje_rules.json).",
+    "fuente": "MedOrqis Missing Age Gatekeeper (F2)",
+    "verificacion": "V1",
+    "notas": "Contrato 1.2.0."
+  },
+  "agregacion_final": "Ver triaje_rules.json > salida_motor > regla_nivel_final. Un score INDETERMINADO aporta su nivel_minimo_garantizado y nunca baja el nivel.",
+  "VARIABLES_FALTANTES": {
+    "resumen": "Con el contrato 1.2.0 faltan urea y leucocitos (laboratorio) para cerrar el 100% de los scores. Ademas, PaCO2 afecta solo al item FR/PaCO2 de SIRS cuando FR <= 20.",
+    "variables": [
+      {
+        "nombre_propuesto": "urea",
+        "tipo": "Float",
+        "unidad": "mmol/L",
+        "necesaria_para": [
+          "CURB-65"
+        ],
+        "efecto_si_falta": "Decision de diseno (V3): urea no esta en el contrato 1.2.0. CURB-65 evalua urea=UNKNOWN y suma como maximo 1 punto desconocido."
+      },
+      {
+        "nombre_propuesto": "leucocitos",
+        "tipo": "Int",
+        "unidad": "/mm3",
+        "necesaria_para": [
+          "SIRS"
+        ],
+        "efecto_si_falta": "Item UNKNOWN permanente. Laboratorio, imposible con sensores."
+      },
+      {
+        "nombre_propuesto": "paco2",
+        "tipo": "Float",
+        "unidad": "mmHg",
+        "necesaria_para": [
+          "SIRS (solo si FR <= 20)"
+        ],
+        "condicional": true,
+        "efecto_si_falta": "Con FR <= 20 el item FR/PaCO2 queda UNKNOWN porque PaCO2 < 32 no puede descartarse. Por eso SIRS no se resuelve como VERDE aunque se tengan urea y leucocitos."
+      }
+    ],
+    "decision_pendiente_arquitecto": "RESUELTA el 2026-12-15 por el arquitecto: NO se ignora PaCO2. SIRS permanece INDETERMINADO en ausencia de leucocitos y PaCO2."
+  },
+  "scores": [
+    {
+      "id": "SHOCK_INDEX",
+      "nombre": "Shock Index",
+      "estado": "CALCULABLE_CON_CONTRATO_ACTUAL",
+      "tipo_calculo": "formula",
+      "precondicion": "PRE-001",
+      "formula": "ocr_pulso.toFloat() / tension_sistolica.toFloat()",
+      "items": [
+        {
+          "id": "frecuencia_cardiaca",
+          "tipo": "measurement",
+          "variable_contrato": "ocr_pulso",
+          "unidad": "bpm"
+        },
+        {
+          "id": "presion_sistolica",
+          "tipo": "measurement",
+          "variable_contrato": "tension_sistolica",
+          "unidad": "mmHg"
+        }
+      ],
+      "guardas": [
+        "SI tension_sistolica == null || ocr_pulso == null ENTONCES resultado UNKNOWN.",
+        "SI tension_sistolica <= 0 ENTONCES resultado UNKNOWN.",
+        "SI algun valor viola limites_fisiologicos ENTONCES resultado UNKNOWN."
+      ],
+      "thresholds": [
+        {
+          "condicion": "indice_shock <= 0.7",
+          "categoria": "NORMAL"
+        },
+        {
+          "condicion": "indice_shock > 0.7 && indice_shock < 1.0",
+          "categoria": "ELEVADO"
+        },
+        {
+          "condicion": "indice_shock >= 1.0",
+          "categoria": "CRITICO"
+        }
+      ],
+      "categorias": [
+        {
+          "categoria": "NORMAL",
+          "nivel_alerta": "VERDE"
+        },
+        {
+          "categoria": "ELEVADO",
+          "nivel_alerta": "AMARILLO"
+        },
+        {
+          "categoria": "CRITICO",
+          "nivel_alerta": "ROJO"
+        }
+      ],
+      "unknown_handling": "SI cualquier item es UNKNOWN ENTONCES el resultado es UNKNOWN y no aporta nivel. No se sustituye por un valor normal.",
+      "resultados_alcanzables": "RESUELTO en NORMAL, ELEVADO y CRITICO cuando pulso y PAS son validos.",
+      "fuente": "Shock Index = FC/PAS. Rango normal 0.5-0.7; >0.7 asociado a peor pronostico; >1.0 asociado a mayor mortalidad (F6). Positivo >0.7 (F3).",
+      "verificacion": {
+        "umbral_0_7": "V1",
+        "umbral_1_0": "V1",
+        "mapa_a_nivel_alerta": "V3"
+      },
+      "notas": "La fuente dice >1.0; el arquitecto aprobo >=1.0. F6: pobre sensibilidad; confundido por betabloqueantes y edad avanzada; no usar en solitario para descartar enfermedad critica. La salida VERDE de este score no descarta riesgo."
+    },
+    {
+      "id": "NEWS2",
+      "nombre": "NEWS2 (National Early Warning Score 2)",
+      "estado": "CALCULABLE_CON_CONTRATO_ACTUAL",
+      "tipo_calculo": "suma_de_componentes",
+      "precondicion": "PRE-001",
+      "items": [
+        {
+          "id": "frecuencia_respiratoria",
+          "tipo": "measurement",
+          "variable_contrato": "frecuencia_respiratoria",
+          "unidad": "rpm",
+          "bandas": [
+            {
+              "condicion": "frecuencia_respiratoria <= 8",
+              "puntos": 3
+            },
+            {
+              "condicion": "frecuencia_respiratoria >= 9 && frecuencia_respiratoria <= 11",
+              "puntos": 1
+            },
+            {
+              "condicion": "frecuencia_respiratoria >= 12 && frecuencia_respiratoria <= 20",
+              "puntos": 0
+            },
+            {
+              "condicion": "frecuencia_respiratoria >= 21 && frecuencia_respiratoria <= 24",
+              "puntos": 2
+            },
+            {
+              "condicion": "frecuencia_respiratoria >= 25",
+              "puntos": 3
+            }
+          ]
+        },
+        {
+          "id": "spo2_escala_1",
+          "tipo": "measurement",
+          "variable_contrato": "spo2",
+          "unidad": "%",
+          "bandas": [
+            {
+              "condicion": "spo2 <= 91",
+              "puntos": 3
+            },
+            {
+              "condicion": "spo2 >= 92 && spo2 <= 93",
+              "puntos": 2
+            },
+            {
+              "condicion": "spo2 >= 94 && spo2 <= 95",
+              "puntos": 1
+            },
+            {
+              "condicion": "spo2 >= 96",
+              "puntos": 0
+            }
+          ]
+        },
+        {
+          "id": "oxigeno_suplementario",
+          "tipo": "finding",
+          "variable_contrato": "oxigeno_suplementario",
+          "unidad": null,
+          "bandas": [
+            {
+              "condicion": "oxigeno_suplementario == true",
+              "puntos": 2
+            },
+            {
+              "condicion": "oxigeno_suplementario == false",
+              "puntos": 0
+            }
+          ]
+        },
+        {
+          "id": "presion_sistolica",
+          "tipo": "measurement",
+          "variable_contrato": "tension_sistolica",
+          "unidad": "mmHg",
+          "bandas": [
+            {
+              "condicion": "tension_sistolica <= 90",
+              "puntos": 3
+            },
+            {
+              "condicion": "tension_sistolica >= 91 && tension_sistolica <= 100",
+              "puntos": 2
+            },
+            {
+              "condicion": "tension_sistolica >= 101 && tension_sistolica <= 110",
+              "puntos": 1
+            },
+            {
+              "condicion": "tension_sistolica >= 111 && tension_sistolica <= 219",
+              "puntos": 0
+            },
+            {
+              "condicion": "tension_sistolica >= 220",
+              "puntos": 3
+            }
+          ]
+        },
+        {
+          "id": "pulso",
+          "tipo": "measurement",
+          "variable_contrato": "ocr_pulso",
+          "unidad": "bpm",
+          "bandas": [
+            {
+              "condicion": "ocr_pulso <= 40",
+              "puntos": 3
+            },
+            {
+              "condicion": "ocr_pulso >= 41 && ocr_pulso <= 50",
+              "puntos": 1
+            },
+            {
+              "condicion": "ocr_pulso >= 51 && ocr_pulso <= 90",
+              "puntos": 0
+            },
+            {
+              "condicion": "ocr_pulso >= 91 && ocr_pulso <= 110",
+              "puntos": 1
+            },
+            {
+              "condicion": "ocr_pulso >= 111 && ocr_pulso <= 130",
+              "puntos": 2
+            },
+            {
+              "condicion": "ocr_pulso >= 131",
+              "puntos": 3
+            }
+          ]
+        },
+        {
+          "id": "nivel_conciencia",
+          "tipo": "judgment",
+          "variable_contrato": "nivel_conciencia_acvpu",
+          "unidad": null,
+          "bandas": [
+            {
+              "condicion": "nivel_conciencia_acvpu == \"Alert\"",
+              "puntos": 0
+            },
+            {
+              "condicion": "nivel_conciencia_acvpu == \"CVPU\"",
+              "puntos": 3
+            }
+          ],
+          "origen_en_app": "Onboarding (autorreporte o acompanante)"
+        },
+        {
+          "id": "temperatura",
+          "tipo": "measurement",
+          "variable_contrato": "temperatura",
+          "unidad": "C",
+          "bandas": [
+            {
+              "condicion": "temperatura <= 35.0",
+              "puntos": 3
+            },
+            {
+              "condicion": "temperatura > 35.0 && temperatura <= 36.0",
+              "puntos": 1
+            },
+            {
+              "condicion": "temperatura > 36.0 && temperatura <= 38.0",
+              "puntos": 0
+            },
+            {
+              "condicion": "temperatura > 38.0 && temperatura <= 39.0",
+              "puntos": 1
+            },
+            {
+              "condicion": "temperatura > 39.0",
+              "puntos": 2
+            }
+          ]
+        }
+      ],
+      "puntos_maximos_por_item": {
+        "frecuencia_respiratoria": 3,
+        "spo2_escala_1": 3,
+        "oxigeno_suplementario": 2,
+        "presion_sistolica": 3,
+        "pulso": 3,
+        "nivel_conciencia": 3,
+        "temperatura": 3
+      },
+      "total_maximo": 20,
+      "escala_2_spo2": "Decision de diseno (V3): solo se implementa escala 1. Pacientes con objetivo 88-92% (EPOC) pueden dar falsos ROJOS; se advierte en explicacion.",
+      "hay_rojo_seguro": "existe un item conocido cuyos puntos == 3",
+      "hay_rojo_posible": "hay_rojo_seguro || existe un item UNKNOWN cuyo maximo posible == 3",
+      "nivel_desde_score": [
+        {
+          "condicion": "score >= 7",
+          "nivel_alerta": "ROJO"
+        },
+        {
+          "condicion": "score >= 5 || hay_rojo",
+          "nivel_alerta": "AMARILLO"
+        },
+        {
+          "condicion": "score <= 4 && !hay_rojo",
+          "nivel_alerta": "VERDE"
+        }
+      ],
+      "unknown_handling": "Aplicar motor_unknown. Todos los items existen en el contrato 1.2.0. Un item null aporta su maximo a score_max y nada a score_min. Un valor de nivel_conciencia_acvpu distinto de Alert o CVPU se trata como null.",
+      "resultados_alcanzables": "RESUELTO en VERDE, AMARILLO o ROJO. VERDE resuelto exige los 7 items conocidos, score total <= 4 y ningun item con 3 puntos. Si falta nivel_conciencia_acvpu u oxigeno_suplementario el resultado es INDETERMINADO con nivel_minimo_garantizado segun los items conocidos.",
+      "fuente": "RCP, NEWS2 2017. Limites de banda y puntos por banda de FR, SpO2 escala 1, PAS, pulso y temperatura: F4 (puntos verificados por el arquitecto, ver puntos_por_banda_procedencia). Oxigeno suplementario suma 2, confusion nueva puntua 3, un parametro unico en 3 es 'puntuacion roja', 5-6 medio, >=7 alto: leidos (F4). Umbral >=5 positivo: leido (F3).",
+      "verificacion": {
+        "limites_de_banda": "V1",
+        "reglas_agregadas_y_umbrales_5_y_7": "V1",
+        "puntos_por_banda": "V1",
+        "mapa_a_nivel_alerta": "V3",
+        "conciencia_y_oxigeno": "V1 (oxigeno suma 2, confusion nueva puntua 3: F4) y V3 (mapeo Alert=0, CVPU=3 y oxigeno true=2 aprobado por el arquitecto)"
+      },
+      "puntos_por_banda_procedencia": "V1 por verificacion del arquitecto: contrastados contra la tabla oficial NEWS2 del RCP 2017 (F4) y confirmados el 2026-12-15. Claude NO pudo recuperar esa tabla en sus consultas (el grafico no era legible en texto); los valores que Claude habia escrito de memoria coinciden con los confirmados.",
+      "notas": "NEWS2 esta validado para adultos con enfermedad aguda en hospital, no para autocontrol domestico. nivel_conciencia_acvpu autorreferido es poco fiable (una persona con la conciencia alterada no se autoevalua bien). Un CVPU suma 3 puntos y por tanto da AMARILLO como minimo; ninguna regla del Safety Gate lo eleva a ROJO por si solo. Para 36.1 a 38.0 el RCP separa bandas que puntuan igual (0); aqui se fusionan."
+    },
+    {
+      "id": "QSOFA",
+      "nombre": "qSOFA",
+      "estado": "CALCULABLE_CON_CONTRATO_ACTUAL",
+      "tipo_calculo": "conteo",
+      "precondicion": "PRE-001",
+      "items": [
+        {
+          "id": "frecuencia_respiratoria",
+          "tipo": "measurement",
+          "variable_contrato": "frecuencia_respiratoria",
+          "unidad": "rpm",
+          "evaluacion": "frecuencia_respiratoria == null ? UNKNOWN : (frecuencia_respiratoria >= 22 ? PRESENT : ABSENT)"
+        },
+        {
+          "id": "estado_mental_alterado",
+          "tipo": "judgment",
+          "variable_contrato": "nivel_conciencia_acvpu",
+          "unidad": "GCS < 15",
+          "evaluacion": "nivel_conciencia_acvpu == null ? UNKNOWN : (nivel_conciencia_acvpu == \"CVPU\" ? PRESENT : ABSENT)",
+          "verificacion_mapeo": "V3: CVPU = GCS < 15. La escala ACVPU codifica C=confusion, V=responde a voz, P=responde a dolor, U=no responde; cualquiera implica GCS < 15. Confirmado por el arquitecto el 2026-12-15 (estandar en NEWS2 RCP 2017 y qSOFA Sepsis-3)."
+        },
+        {
+          "id": "presion_sistolica",
+          "tipo": "measurement",
+          "variable_contrato": "tension_sistolica",
+          "unidad": "mmHg",
+          "evaluacion": "tension_sistolica == null ? UNKNOWN : (tension_sistolica <= 100 ? PRESENT : ABSENT)"
+        }
+      ],
+      "nivel_desde_score": [
+        {
+          "condicion": "score >= 2",
+          "categoria": "POSITIVO",
+          "nivel_alerta": "ROJO"
+        },
+        {
+          "condicion": "score <= 1",
+          "categoria": "NEGATIVO",
+          "nivel_alerta": "VERDE"
+        }
+      ],
+      "unknown_handling": "Aplicar motor_unknown. Con nivel_conciencia_acvpu null, el item es UNKNOWN: FR y PAS presentes => ROJO resuelto; FR y PAS ausentes => VERDE resuelto; resto INDETERMINADO. Con el valor conocido siempre se resuelve.",
+      "resultados_alcanzables": "RESUELTO en VERDE (score <= 1) o ROJO (score >= 2) cuando FR, PAS y conciencia son conocidos.",
+      "fuente": "Seymour et al., JAMA 2016, PMID 26903335; Sepsis-3 (F1, qsofa). Items PAS <=100, FR >=22, GCS <15 y positivo con >=2 puntos (F3).",
+      "verificacion": {
+        "items_y_umbrales": "V1",
+        "mapa_a_nivel_alerta": "V3"
+      },
+      "notas": "qSOFA es herramienta de cribado, no diagnostico. estado_mental_alterado es judgment: nunca inferirlo de la voz ni de otros sensores."
+    },
+    {
+      "id": "CURB65",
+      "nombre": "CURB-65",
+      "estado": "CALCULABLE_CON_CONTRATO_ACTUAL",
+      "tipo_calculo": "conteo",
+      "precondicion": "PRE-001",
+      "items": [
+        {
+          "id": "confusion",
+          "tipo": "judgment",
+          "variable_contrato": "nivel_conciencia_acvpu",
+          "unidad": null,
+          "evaluacion": "nivel_conciencia_acvpu == null ? UNKNOWN : (nivel_conciencia_acvpu == \"CVPU\" ? PRESENT : ABSENT)",
+          "verificacion_mapeo": "V3: CVPU = confusion presente. Confirmado por el arquitecto el 2026-12-15."
+        },
+        {
+          "id": "urea",
+          "tipo": "measurement",
+          "variable_contrato": null,
+          "unidad": "mmol/L",
+          "estado_en_contrato": "UNKNOWN_PERMANENTE",
+          "evaluacion": "UNKNOWN"
+        },
+        {
+          "id": "frecuencia_respiratoria",
+          "tipo": "measurement",
+          "variable_contrato": "frecuencia_respiratoria",
+          "unidad": "rpm",
+          "evaluacion": "frecuencia_respiratoria == null ? UNKNOWN : (frecuencia_respiratoria >= 30 ? PRESENT : ABSENT)"
+        },
+        {
+          "id": "presion_arterial_baja",
+          "tipo": "measurement",
+          "variable_contrato": [
+            "tension_sistolica",
+            "tension_diastolica"
+          ],
+          "unidad": "mmHg",
+          "evaluacion": "Logica Tri (ver triaje_rules.json > convenciones): t = (tension_sistolica < 90) OR (tension_diastolica <= 60). t == T => PRESENT. t == F => ABSENT. t == U => UNKNOWN."
+        },
+        {
+          "id": "edad",
+          "tipo": "measurement",
+          "variable_contrato": "edad",
+          "unidad": "anos",
+          "evaluacion": "edad == null ? UNKNOWN : (edad >= 65 ? PRESENT : ABSENT)"
+        }
+      ],
+      "nivel_desde_score": [
+        {
+          "condicion": "score >= 3",
+          "categoria": "ALTO",
+          "nivel_alerta": "ROJO"
+        },
+        {
+          "condicion": "score == 2",
+          "categoria": "MODERADO",
+          "nivel_alerta": "AMARILLO"
+        },
+        {
+          "condicion": "score <= 1",
+          "categoria": "BAJO",
+          "nivel_alerta": "VERDE"
+        }
+      ],
+      "unknown_handling": "Aplicar motor_unknown. urea es UNKNOWN permanente, asi que score_max = score_min + 1 (mas 1 por cada otro item null).",
+      "resultados_alcanzables": "RESUELTO en VERDE (confusion, FR, presion y edad conocidas y ausentes: score_min 0, score_max 1) y en ROJO (score_min >= 3). Los scores 1 y 2 quedan INDETERMINADOS mientras falte urea.",
+      "conversion_urea": "Decision de diseno (V3): urea no esta en el contrato 1.2.0. CURB-65 evalua urea=UNKNOWN y suma como maximo 1 punto desconocido. No se define factor de conversion BUN a urea. Un valor sin unidad declarada debe rechazarse (principio de F1).",
+      "fuente": "Lim et al., Thorax 2003, PMID 12728155. Funcion de referencia leida en F1: confusion + urea>7 + FR>=30 + (PAS<90 o PAD<=60) + edad>=65; bajo 0-1, moderado 2, alto >=3. MedOrqis calculate_curb65_score con limites FR 0-100 y PAS 21-350 (F2).",
+      "verificacion": {
+        "items_umbrales_categorias": "V1",
+        "mapa_a_nivel_alerta": "V3"
+      },
+      "notas": "Aprobado por el arquitecto que se calcule siempre. La explicacion generada por MedPsy NO DEBE mencionar 'neumonia'. Debe usar terminos como 'infeccion respiratoria' o 'cuadro respiratorio'. El resultado extremo ya lo cubren SG-003 y SG-008.",
+      "restriccion_explicacion": "La explicacion generada por MedPsy NO DEBE mencionar 'neumonia'. Debe usar terminos como 'infeccion respiratoria' o 'cuadro respiratorio'."
+    },
+    {
+      "id": "SIRS",
+      "nombre": "SIRS (criterios de respuesta inflamatoria sistemica)",
+      "estado": "CALCULABLE_CON_CONTRATO_ACTUAL",
+      "tipo_calculo": "conteo",
+      "precondicion": "PRE-001",
+      "items": [
+        {
+          "id": "temperatura",
+          "tipo": "measurement",
+          "variable_contrato": "temperatura",
+          "unidad": "C",
+          "evaluacion": "temperatura == null ? UNKNOWN : ((temperatura > 38.0 || temperatura < 36.0) ? PRESENT : ABSENT)"
+        },
+        {
+          "id": "frecuencia_cardiaca",
+          "tipo": "measurement",
+          "variable_contrato": "ocr_pulso",
+          "unidad": "bpm",
+          "evaluacion": "ocr_pulso == null ? UNKNOWN : (ocr_pulso > 90 ? PRESENT : ABSENT)"
+        },
+        {
+          "id": "frecuencia_respiratoria_o_paco2",
+          "tipo": "measurement",
+          "variable_contrato": "frecuencia_respiratoria",
+          "unidad": "rpm o mmHg",
+          "evaluacion": "(frecuencia_respiratoria != null && frecuencia_respiratoria > 20) ? PRESENT : UNKNOWN",
+          "nota": "PaCO2 < 32 no esta en el contrato. Si FR <= 20 el item no puede darse por ABSENT, queda UNKNOWN."
+        },
+        {
+          "id": "leucocitos",
+          "tipo": "measurement",
+          "variable_contrato": null,
+          "unidad": "/mm3",
+          "estado_en_contrato": "UNKNOWN_PERMANENTE",
+          "evaluacion": "UNKNOWN"
+        }
+      ],
+      "nivel_desde_score": [
+        {
+          "condicion": "score >= 2",
+          "categoria": "POSITIVO",
+          "nivel_alerta": "AMARILLO"
+        },
+        {
+          "condicion": "score <= 1",
+          "categoria": "NEGATIVO",
+          "nivel_alerta": "VERDE"
+        }
+      ],
+      "unknown_handling": "Aplicar motor_unknown. leucocitos es UNKNOWN permanente y, con FR <= 20, tambien lo es el item FR/PaCO2; por tanto score_max >= score_min + 1 y casi siempre >= 2. Resultado habitual: INDETERMINADO con nivel_minimo_garantizado VERDE, o AMARILLO RESUELTO si ya hay 2 items presentes.",
+      "resultados_alcanzables": "RESUELTO solo en AMARILLO (>= 2 items presentes). VERDE RESUELTO NO es alcanzable con el contrato 1.1.0: leucocitos siempre es UNKNOWN y el item FR/PaCO2 nunca puede ser ABSENT, asi que score_max >= 2 salvo que score_min == 0 y ambos esten UNKNOWN, lo que tambien da score_max >= 2.",
+      "fuente": "Criterios SIRS: temperatura >38 o <36 C; FC >90; FR >20 o PaCO2 <32 mmHg; leucocitos >12000 o <4000 o >10% formas inmaduras; SIRS = 2 o mas (F5). Alerta con >=2 criterios SIRS mencionada en F3.",
+      "verificacion": {
+        "items_y_umbrales": "V1",
+        "mapa_a_nivel_alerta": "V3"
+      },
+      "notas": "SIRS tiene poca especificidad y Sepsis-3 lo abandono como definicion; se usa solo como senal de apoyo. TriageGuard, fuente prevista, no se localizo. VERDE resuelto sigue inalcanzable mientras leucocitos sea UNKNOWN y no exista PaCO2 (ver VARIABLES_FALTANTES > decision_pendiente_arquitecto).",
+      "decision_arquitecto": "2026-12-15: NO se ignora PaCO2. SIRS no puede resolverse como VERDE con el contrato 1.2.0 y es correcto que sano_completo lo lleve en scores_indeterminados (principio 'unknown is not normal')."
+    }
+  ],
+  "casos_prueba": {
+    "nota": "Generados por una implementacion de referencia en Python a partir de estos archivos. Verifican coherencia interna, no validez clinica. Deben reproducirse en Kotlin.",
+    "casos": [
+      {
+        "nombre": "sano_completo",
+        "entrada": {
+          "edad": 40,
+          "frecuencia_respiratoria": 14,
+          "spo2": 97,
+          "temperatura": 36.8,
+          "tension_sistolica": 120,
+          "tension_diastolica": 80,
+          "ocr_pulso": 70,
+          "nivel_conciencia_acvpu": "Alert",
+          "oxigeno_suplementario": false
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 0,
+            "score_max": 0,
+            "nivel_min": "VERDE",
+            "nivel_max": "VERDE",
+            "resultado": "RESUELTO"
+          },
+          "QSOFA": {
+            "score_min": 0,
+            "score_max": 0,
+            "nivel_min": "VERDE",
+            "nivel_max": "VERDE",
+            "resultado": "RESUELTO"
+          },
+          "CURB65": {
+            "score_min": 0,
+            "score_max": 1,
+            "nivel_min": "VERDE",
+            "nivel_max": "VERDE",
+            "resultado": "RESUELTO"
+          },
+          "SIRS": {
+            "score_min": 0,
+            "score_max": 2,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": 0.583,
+            "nivel": "VERDE"
+          }
+        }
+      },
+      {
+        "nombre": "sano_sin_conciencia_ni_oxigeno",
+        "entrada": {
+          "edad": 40,
+          "frecuencia_respiratoria": 14,
+          "spo2": 97,
+          "temperatura": 36.8,
+          "tension_sistolica": 120,
+          "tension_diastolica": 80,
+          "ocr_pulso": 70
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 0,
+            "score_max": 5,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "QSOFA": {
+            "score_min": 0,
+            "score_max": 1,
+            "nivel_min": "VERDE",
+            "nivel_max": "VERDE",
+            "resultado": "RESUELTO"
+          },
+          "CURB65": {
+            "score_min": 0,
+            "score_max": 2,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SIRS": {
+            "score_min": 0,
+            "score_max": 2,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": 0.583,
+            "nivel": "VERDE"
+          }
+        }
+      },
+      {
+        "nombre": "oxigeno_suplementario_true",
+        "entrada": {
+          "edad": 40,
+          "frecuencia_respiratoria": 14,
+          "spo2": 97,
+          "temperatura": 36.8,
+          "tension_sistolica": 120,
+          "tension_diastolica": 80,
+          "ocr_pulso": 70,
+          "nivel_conciencia_acvpu": "Alert",
+          "oxigeno_suplementario": true
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 2,
+            "score_max": 2,
+            "nivel_min": "VERDE",
+            "nivel_max": "VERDE",
+            "resultado": "RESUELTO"
+          },
+          "QSOFA": {
+            "score_min": 0,
+            "score_max": 0,
+            "nivel_min": "VERDE",
+            "nivel_max": "VERDE",
+            "resultado": "RESUELTO"
+          },
+          "CURB65": {
+            "score_min": 0,
+            "score_max": 1,
+            "nivel_min": "VERDE",
+            "nivel_max": "VERDE",
+            "resultado": "RESUELTO"
+          },
+          "SIRS": {
+            "score_min": 0,
+            "score_max": 2,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": 0.583,
+            "nivel": "VERDE"
+          }
+        }
+      },
+      {
+        "nombre": "conciencia_cvpu",
+        "entrada": {
+          "edad": 40,
+          "frecuencia_respiratoria": 14,
+          "spo2": 97,
+          "temperatura": 36.8,
+          "tension_sistolica": 120,
+          "tension_diastolica": 80,
+          "ocr_pulso": 70,
+          "nivel_conciencia_acvpu": "CVPU",
+          "oxigeno_suplementario": false
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 3,
+            "score_max": 3,
+            "nivel_min": "AMARILLO",
+            "nivel_max": "AMARILLO",
+            "resultado": "RESUELTO"
+          },
+          "QSOFA": {
+            "score_min": 1,
+            "score_max": 1,
+            "nivel_min": "VERDE",
+            "nivel_max": "VERDE",
+            "resultado": "RESUELTO"
+          },
+          "CURB65": {
+            "score_min": 1,
+            "score_max": 2,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SIRS": {
+            "score_min": 0,
+            "score_max": 2,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": 0.583,
+            "nivel": "VERDE"
+          }
+        }
+      },
+      {
+        "nombre": "conciencia_valor_invalido",
+        "entrada": {
+          "edad": 40,
+          "frecuencia_respiratoria": 14,
+          "spo2": 97,
+          "temperatura": 36.8,
+          "tension_sistolica": 120,
+          "tension_diastolica": 80,
+          "ocr_pulso": 70,
+          "nivel_conciencia_acvpu": "alerta",
+          "oxigeno_suplementario": false
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 0,
+            "score_max": 3,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "QSOFA": {
+            "score_min": 0,
+            "score_max": 1,
+            "nivel_min": "VERDE",
+            "nivel_max": "VERDE",
+            "resultado": "RESUELTO"
+          },
+          "CURB65": {
+            "score_min": 0,
+            "score_max": 2,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SIRS": {
+            "score_min": 0,
+            "score_max": 2,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": 0.583,
+            "nivel": "VERDE"
+          }
+        }
+      },
+      {
+        "nombre": "news2_medio_5_6",
+        "entrada": {
+          "edad": 50,
+          "frecuencia_respiratoria": 22,
+          "spo2": 94,
+          "temperatura": 38.5,
+          "tension_sistolica": 105,
+          "tension_diastolica": 70,
+          "ocr_pulso": 95,
+          "nivel_conciencia_acvpu": "Alert",
+          "oxigeno_suplementario": false
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 6,
+            "score_max": 6,
+            "nivel_min": "AMARILLO",
+            "nivel_max": "AMARILLO",
+            "resultado": "RESUELTO"
+          },
+          "QSOFA": {
+            "score_min": 1,
+            "score_max": 1,
+            "nivel_min": "VERDE",
+            "nivel_max": "VERDE",
+            "resultado": "RESUELTO"
+          },
+          "CURB65": {
+            "score_min": 0,
+            "score_max": 1,
+            "nivel_min": "VERDE",
+            "nivel_max": "VERDE",
+            "resultado": "RESUELTO"
+          },
+          "SIRS": {
+            "score_min": 3,
+            "score_max": 4,
+            "nivel_min": "AMARILLO",
+            "nivel_max": "AMARILLO",
+            "resultado": "RESUELTO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": 0.905,
+            "nivel": "AMARILLO"
+          }
+        }
+      },
+      {
+        "nombre": "anafilaxia",
+        "entrada": {
+          "edad": 30,
+          "sintoma_reaccion_alergica_grave": true
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 0,
+            "score_max": 20,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "QSOFA": {
+            "score_min": 0,
+            "score_max": 3,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "CURB65": {
+            "score_min": 0,
+            "score_max": 4,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "SIRS": {
+            "score_min": 0,
+            "score_max": 4,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": null,
+            "nivel": "UNKNOWN"
+          }
+        }
+      },
+      {
+        "nombre": "sin_respuesta_alergia",
+        "entrada": {
+          "edad": 30,
+          "sintoma_reaccion_alergica_grave": null
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 0,
+            "score_max": 20,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "QSOFA": {
+            "score_min": 0,
+            "score_max": 3,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "CURB65": {
+            "score_min": 0,
+            "score_max": 4,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "SIRS": {
+            "score_min": 0,
+            "score_max": 4,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": null,
+            "nivel": "UNKNOWN"
+          }
+        }
+      },
+      {
+        "nombre": "tipo_sepsis",
+        "entrada": {
+          "edad": 70,
+          "frecuencia_respiratoria": 26,
+          "spo2": 91,
+          "temperatura": 38.5,
+          "tension_sistolica": 95,
+          "tension_diastolica": 55,
+          "ocr_pulso": 115,
+          "nivel_conciencia_acvpu": "Alert",
+          "oxigeno_suplementario": false
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 11,
+            "score_max": 11,
+            "nivel_min": "ROJO",
+            "nivel_max": "ROJO",
+            "resultado": "RESUELTO"
+          },
+          "QSOFA": {
+            "score_min": 2,
+            "score_max": 2,
+            "nivel_min": "ROJO",
+            "nivel_max": "ROJO",
+            "resultado": "RESUELTO"
+          },
+          "CURB65": {
+            "score_min": 2,
+            "score_max": 3,
+            "nivel_min": "AMARILLO",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "SIRS": {
+            "score_min": 3,
+            "score_max": 4,
+            "nivel_min": "AMARILLO",
+            "nivel_max": "AMARILLO",
+            "resultado": "RESUELTO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": 1.211,
+            "nivel": "ROJO"
+          }
+        }
+      },
+      {
+        "nombre": "solo_pulso_y_pas",
+        "entrada": {
+          "edad": 30,
+          "tension_sistolica": 110,
+          "ocr_pulso": 100
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 2,
+            "score_max": 16,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "QSOFA": {
+            "score_min": 0,
+            "score_max": 2,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "CURB65": {
+            "score_min": 0,
+            "score_max": 4,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "SIRS": {
+            "score_min": 1,
+            "score_max": 4,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": 0.909,
+            "nivel": "AMARILLO"
+          }
+        }
+      },
+      {
+        "nombre": "edad_desconocida",
+        "entrada": {
+          "frecuencia_respiratoria": 14,
+          "tension_sistolica": 120,
+          "ocr_pulso": 70
+        },
+        "scores": {
+          "abstencion": "SAFE_ABSTENTION_DATA_DEFICIT"
+        }
+      },
+      {
+        "nombre": "menor_de_edad",
+        "entrada": {
+          "edad": 12,
+          "tension_sistolica": 120,
+          "ocr_pulso": 70
+        },
+        "scores": {
+          "abstencion": "SAFE_REFUSAL_PEDIATRIC"
+        }
+      },
+      {
+        "nombre": "sirs_dos_presentes",
+        "entrada": {
+          "edad": 45,
+          "temperatura": 39.0,
+          "ocr_pulso": 100
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 2,
+            "score_max": 16,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "QSOFA": {
+            "score_min": 0,
+            "score_max": 3,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "CURB65": {
+            "score_min": 0,
+            "score_max": 4,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "SIRS": {
+            "score_min": 2,
+            "score_max": 4,
+            "nivel_min": "AMARILLO",
+            "nivel_max": "AMARILLO",
+            "resultado": "RESUELTO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": null,
+            "nivel": "UNKNOWN"
+          }
+        }
+      },
+      {
+        "nombre": "curb65_alto",
+        "entrada": {
+          "edad": 80,
+          "frecuencia_respiratoria": 32,
+          "tension_sistolica": 85,
+          "tension_diastolica": 50,
+          "ocr_pulso": 90,
+          "nivel_conciencia_acvpu": "Alert",
+          "oxigeno_suplementario": false
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 6,
+            "score_max": 12,
+            "nivel_min": "AMARILLO",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "QSOFA": {
+            "score_min": 2,
+            "score_max": 2,
+            "nivel_min": "ROJO",
+            "nivel_max": "ROJO",
+            "resultado": "RESUELTO"
+          },
+          "CURB65": {
+            "score_min": 3,
+            "score_max": 4,
+            "nivel_min": "ROJO",
+            "nivel_max": "ROJO",
+            "resultado": "RESUELTO"
+          },
+          "SIRS": {
+            "score_min": 1,
+            "score_max": 3,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": 1.059,
+            "nivel": "ROJO"
+          }
+        }
+      },
+      {
+        "nombre": "pas_180_limite",
+        "entrada": {
+          "edad": 50,
+          "tension_sistolica": 180,
+          "tension_diastolica": 100,
+          "ocr_pulso": 80
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 0,
+            "score_max": 14,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "QSOFA": {
+            "score_min": 0,
+            "score_max": 2,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "CURB65": {
+            "score_min": 0,
+            "score_max": 3,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "SIRS": {
+            "score_min": 0,
+            "score_max": 3,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": 0.444,
+            "nivel": "VERDE"
+          }
+        }
+      },
+      {
+        "nombre": "pas_181",
+        "entrada": {
+          "edad": 50,
+          "tension_sistolica": 181,
+          "tension_diastolica": 100,
+          "ocr_pulso": 80
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 0,
+            "score_max": 14,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "QSOFA": {
+            "score_min": 0,
+            "score_max": 2,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "CURB65": {
+            "score_min": 0,
+            "score_max": 3,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "SIRS": {
+            "score_min": 0,
+            "score_max": 3,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": 0.442,
+            "nivel": "VERDE"
+          }
+        }
+      },
+      {
+        "nombre": "fr_25_limite",
+        "entrada": {
+          "edad": 50,
+          "frecuencia_respiratoria": 25,
+          "spo2": 97
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 3,
+            "score_max": 17,
+            "nivel_min": "AMARILLO",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "QSOFA": {
+            "score_min": 1,
+            "score_max": 3,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "CURB65": {
+            "score_min": 0,
+            "score_max": 3,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "SIRS": {
+            "score_min": 1,
+            "score_max": 4,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": null,
+            "nivel": "UNKNOWN"
+          }
+        }
+      },
+      {
+        "nombre": "fr_26_con_spo2_91",
+        "entrada": {
+          "edad": 50,
+          "frecuencia_respiratoria": 26,
+          "spo2": 91
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 6,
+            "score_max": 20,
+            "nivel_min": "AMARILLO",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "QSOFA": {
+            "score_min": 1,
+            "score_max": 3,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "CURB65": {
+            "score_min": 0,
+            "score_max": 3,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "SIRS": {
+            "score_min": 1,
+            "score_max": 4,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": null,
+            "nivel": "UNKNOWN"
+          }
+        }
+      },
+      {
+        "nombre": "glucosa_53",
+        "entrada": {
+          "edad": 50,
+          "ocr_glucosa": 53
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 0,
+            "score_max": 20,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "QSOFA": {
+            "score_min": 0,
+            "score_max": 3,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "CURB65": {
+            "score_min": 0,
+            "score_max": 4,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "SIRS": {
+            "score_min": 0,
+            "score_max": 4,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": null,
+            "nivel": "UNKNOWN"
+          }
+        }
+      },
+      {
+        "nombre": "anticoagulado_con_sangrado",
+        "entrada": {
+          "edad": 60,
+          "toma_anticoagulantes": true,
+          "sintoma_sangrado_activo": true
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 0,
+            "score_max": 20,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "QSOFA": {
+            "score_min": 0,
+            "score_max": 3,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "CURB65": {
+            "score_min": 0,
+            "score_max": 4,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "SIRS": {
+            "score_min": 0,
+            "score_max": 4,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": null,
+            "nivel": "UNKNOWN"
+          }
+        }
+      },
+      {
+        "nombre": "ictus_asimetria",
+        "entrada": {
+          "edad": 60,
+          "sintoma_asimetria_facial": true,
+          "sintoma_debilidad_brazo": false,
+          "sintoma_dificultad_habla": false
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 0,
+            "score_max": 20,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "QSOFA": {
+            "score_min": 0,
+            "score_max": 3,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "CURB65": {
+            "score_min": 0,
+            "score_max": 4,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "SIRS": {
+            "score_min": 0,
+            "score_max": 4,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": null,
+            "nivel": "UNKNOWN"
+          }
+        }
+      },
+      {
+        "nombre": "dolor_toracico",
+        "entrada": {
+          "edad": 60,
+          "sintoma_dolor_toracico": true
+        },
+        "scores": {
+          "NEWS2": {
+            "score_min": 0,
+            "score_max": 20,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "QSOFA": {
+            "score_min": 0,
+            "score_max": 3,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "CURB65": {
+            "score_min": 0,
+            "score_max": 4,
+            "nivel_min": "VERDE",
+            "nivel_max": "ROJO",
+            "resultado": "INDETERMINADO"
+          },
+          "SIRS": {
+            "score_min": 0,
+            "score_max": 4,
+            "nivel_min": "VERDE",
+            "nivel_max": "AMARILLO",
+            "resultado": "INDETERMINADO"
+          },
+          "SHOCK_INDEX": {
+            "indice_shock": null,
+            "nivel": "UNKNOWN"
+          }
+        }
+      }
+    ]
+  },
+  "changelog_v1_1_1_final": [
+    "NEWS2: puntos_por_banda V2 a V1 (verificado por el arquitecto contra RCP 2017); de los puntos eliminado.",
+    "qSOFA y CURB-65: mapeo CVPU a GCS<15 y a confusion presente, V4 a V3; eliminado.",
+    "SIRS: decision del arquitecto de no ignorar PaCO2 registrada.",
+    "tipo_sepsis > CURB-65 verificado: score_min=2, score_max=3, INDETERMINADO (sin cambios).",
+    "Los numeros de los scores no cambian respecto a v1.1.0-final."
+  ],
+  "changelog_v1_1_2_final": [
+    "Lista A a V3 como decision de diseno del arquitecto: SG-001, SG-002, SG-004, SG-006, escala 2 de SpO2 (SG-007), conversion de urea, variables sin regla, COR-001 a COR-005.",
+    "Lista B consolidada en meta.estado_revision.items_pendientes_clinica; se eliminan los [REVISAR] dispersos.",
+    "Se conserva un unico [REVISAR]: rango normal de glucosa (sin fuente).",
+    "Sin cambios numericos ni de logica."
+  ],
+  "changelog_v1_2_0_final": [
+    "version 1.1.2-final -> 1.2.0-final; contrato_datos_version 1.2.0 -> 1.3.0 (alineado con triaje_rules.json).",
+    "items_pendientes_clinica: referencia canonica a triaje_rules.json mas anadidos locales.",
+    "Sin cambios numericos ni de logica. Las referencias a 'contrato 1.2.0' en este archivo se refieren al conjunto de variables, que el contrato 1.3.0 no modifica."
+  ],
+  "changelog_v1_2_1_final": [
+    "version 1.2.0-final -> 1.2.1-final; contrato_datos_version sigue en 1.3.0 (alineado con triaje_rules.json).",
+    "items_pendientes_clinica: referencia canonica actualizada (SG-014-bis) y un anadido local.",
+    "Sin cambios numericos ni de logica."
+  ],
+  "changelog_v1_2_2_final": [
+    "version 1.2.1-final -> 1.2.2-final; contrato_datos_version sigue en 1.3.0 (alineado con triaje_rules.json).",
+    "items_pendientes_clinica: referencia canonica actualizada a v1.2.2-final.",
+    "Sin cambios numericos ni de logica."
+  ],
+  "changelog_v1_2_3_final": [
+    "version 1.2.2-final -> 1.2.3-final; contrato_datos_version sigue en 1.3.0 (alineado con triaje_rules.json).",
+    "items_pendientes_clinica: referencia canonica actualizada a v1.2.3-final.",
+    "Sin cambios numericos ni de logica."
+  ],
+  "changelog_v1_2_4_final": [
+    "version 1.2.3-final -> 1.2.4-final; contrato_datos_version sigue en 1.3.0 (alineado con triaje_rules.json).",
+    "items_pendientes_clinica: referencia canonica actualizada a v1.2.4-final.",
+    "Sin cambios numericos ni de logica."
+  ]
+}
