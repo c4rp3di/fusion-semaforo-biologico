@@ -43,6 +43,7 @@ object Sanitizador {
                 m == null || m.valor == null -> "MEDIDA_AUSENTE"
                 m.ttlMs != policy.ttlMs -> "TTL_NO_COINCIDE"
                 m.procedencia !in policy.procedencias -> "PROCEDENCIA_NO_PERMITIDA"
+                !tipoCompatible(variable, m.valor) -> "TIPO_INVALIDO"
                 m.timestampMs > nowMs + CatalogoMedidas.TOLERANCIA_FUTURO_MS -> "TIMESTAMP_FUTURO"
                 !m.vigente(nowMs) -> "MEDIDA_CADUCADA"
                 relojAlterado(m, nowMs, elapsedRealtimeMs, bootCount) -> "RELOJ_ALTERADO"
@@ -135,10 +136,36 @@ object Sanitizador {
             antiguedadMaxMs = antiguedad,
             requiereConfirmacionEdad = edad == null || edadAntiguedad == null ||
                 edadAntiguedad > CatalogoMedidas.CONFIRMACION_EDAD_MS,
-            requiereConfirmacionAnticoagulantes = anticoagAntiguedad == null ||
+            requiereConfirmacionAnticoagulantes = anticoag?.valor !is Boolean ||
+                anticoagAntiguedad == null ||
                 anticoagAntiguedad > CatalogoMedidas.CONFIRMACION_ANTICOAGULANTES_MS,
             descartadas = descartadas
         )
+    }
+
+    private fun tipoCompatible(variable: String, valor: Any): Boolean {
+        fun numero() = valor is Number &&
+            !(valor is Double && !valor.isFinite()) &&
+            !(valor is Float && !valor.isFinite())
+        fun entero() = numero() && (valor as Number).toDouble() % 1.0 == 0.0
+        return when (variable) {
+            "fecha_nacimiento" -> valor is LocalDate ||
+                (valor is String && runCatching { LocalDate.parse(valor) }.isSuccess)
+            "anio_nacimiento", "tension_sistolica", "tension_diastolica",
+            "ocr_pulso", "ocr_glucosa", "frecuencia_respiratoria", "spo2" -> entero()
+            "sintoma_dolor_toracico", "sintoma_asimetria_facial",
+            "sintoma_debilidad_brazo", "sintoma_dificultad_habla",
+            "sintoma_infeccion_sospechada", "sintoma_sangrado_activo",
+            "sintoma_reaccion_alergica_grave", "oxigeno_suplementario",
+            "toma_anticoagulantes", "ojos_ictericia" -> valor is Boolean
+            "nivel_conciencia_acvpu" -> valor is String && (valor == "Alert" || valor == "CVPU")
+            "tos_tipo" -> valor is String
+            "vision_vfc", "sueno_horas", "voz_jitter", "voz_shimmer",
+            "piel_riesgo_maligno", "piel_calidad_foto", "temperatura",
+            "voz_hnr", "voz_rms", "vision_tension_mandibular",
+            "ble_peso", "ocr_colesterol" -> numero()
+            else -> valor is Number || valor is Boolean || valor is String
+        }
     }
 
     private fun relojAlterado(
