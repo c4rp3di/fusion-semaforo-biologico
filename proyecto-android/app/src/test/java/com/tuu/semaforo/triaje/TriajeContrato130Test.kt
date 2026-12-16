@@ -126,7 +126,8 @@ class TriajeContrato130Test {
 
     @Test fun anticoagulantes_no_caducan_pero_piden_reconfirmacion_a_30_dias() {
         val r = clean("toma_anticoagulantes" to m(
-            "toma_anticoagulantes", true, timestamp = now - 31 * CatalogoMedidas.DIA
+            "toma_anticoagulantes", true, timestamp = now - 31 * CatalogoMedidas.DIA,
+            bootCount = boot - 1, elapsed = null
         ))
         assertEquals(true, r.datos.tomaAnticoagulantes)
         assertTrue(r.requiereConfirmacionAnticoagulantes)
