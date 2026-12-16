@@ -77,6 +77,8 @@ object ValidadorSalida {
      * datosClave: cifras legitimas (normalizadas) que la salida puede mencionar.
      */
     fun validar(salidaCruda: String, nivelAlerta: String, datosClave: Set<String>): Resultado {
+        if (salidaCruda.indexOf('{') >= 0 && salidaCruda.lastIndexOf('}') < salidaCruda.indexOf('{'))
+            return Resultado(false, "json_truncado", null, emptyList(), emptyList())
         val json = recortarJson(salidaCruda)
             ?: return Resultado(false, "json_no_encontrado", null, emptyList(), emptyList())
 

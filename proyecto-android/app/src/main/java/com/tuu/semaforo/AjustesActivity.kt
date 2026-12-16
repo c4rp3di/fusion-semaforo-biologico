@@ -161,13 +161,35 @@ class AjustesActivity : Activity() {
             val e = MedPsyExplainer().explicar(
                 ModelInstaller.rutaModelo(this), r, emptySet())
             val cargaMs = SystemClock.elapsedRealtime() - t0
+            val cruda = e.salidaCruda ?: ""
             if (debug) {
+                val terminaLlave = cruda.trimEnd().endsWith("}")
                 Log.d("Semaforo", "MEDPSY caso=$caso nivel=" + r.nivelAlerta +
                     " fuente=" + e.fuente +
                     " carga_mas_inferencia_ms=" + cargaMs +
                     " inputLen=" + MedPsyExplainer.entradaJson(r).length +
                     " outputLen=" + e.explicacion.length +
-                    " contieneThinkTag=" + e.explicacion.contains("<think>"))
+                    " rawLen=" + cruda.length +
+                    " terminaEnLlave=$terminaLlave" +
+                    " fallbackMotivo=" + (e.fallbackMotivo ?: "-") +
+                    " contieneThinkTag=" + cruda.contains("<think>"))
+                if (cruda.isNotEmpty()) Log.d("Semaforo", "MEDPSY_RAW caso=$caso: " + cruda)
+            }
+            if (e.fuente == "FALLBACK" && cruda.isNotEmpty()) {
+                hiloPrincipal.post {
+                    val caja = TextView(this@AjustesActivity)
+                    caja.textSize = 11f
+                    caja.setTextIsSelectable(true)
+                    caja.text = "Motivo del fallback: " + (e.fallbackMotivo ?: "-") +
+                        "\n\nSalida cruda de MedPsy:\n" + cruda
+                    val scroll = android.widget.ScrollView(this@AjustesActivity)
+                    scroll.addView(caja)
+                    android.app.AlertDialog.Builder(this@AjustesActivity)
+                        .setTitle("Diagnóstico MedPsy")
+                        .setView(scroll)
+                        .setPositiveButton("Cerrar", null)
+                        .show()
+                }
             }
             hiloPrincipal.post {
                 salida.text =

@@ -23,7 +23,9 @@ class MedPsyExplainer {
         val fuente: String, // MEDPSY | FALLBACK
         val explicacion: String,
         val recomendaciones: List<String>,
-        val preguntasSugeridas: List<String>
+        val preguntasSugeridas: List<String>,
+        val fallbackMotivo: String? = null, // INVALID_JSON | TRUNCATED | PROHIBITED | ...
+        val salidaCruda: String? = null     // texto exacto devuelto por MedPsy
     )
 
     companion object {
@@ -31,7 +33,8 @@ class MedPsyExplainer {
         // Verificar este SHA-256 localmente contra el fichero descargado antes
         // de confiar en el; el instalador lo comprueba en cada instalacion.
         const val SHA256_ESPERADO = "41ee947d9cce72ec657577219fd1798fabeabf0d832217fe23c9d6d3d18d5880"
-        const val N_PREDICT_EXPLICADOR = 160
+        // 160 cortaba el JSON a mitad (output truncado con acentos); 256 segun datos de dispositivo
+        const val N_PREDICT_EXPLICADOR = 256
         const val N_PREDICT_CHAT = 200
 
         val SYSTEM_PROMPT = (
@@ -72,18 +75,18 @@ class MedPsyExplainer {
 
         private fun promptChatMl(entrada: String): String =
             "<|im_start|>system\n$SYSTEM_PROMPT<|im_end|>\n" +
-            "<|im_start|>user\n$entrada<|im_end|>\n" +
+            "<|im_start|>user\n$entrada /no_think<|im_end|>\n" +
             "<|im_start|>assistant\n"
 
         /** Fallback determinista: texto fijo + resumen de indeterminados y faltantes. */
-        fun fallback(r: ResultadoTriaje): Explicacion {
+        fun fallback(r: ResultadoTriaje, motivo: String? = null, salidaCruda: String? = null): Explicacion {
             val sb = StringBuilder(TextosFijos.texto(r.nivelAlerta))
             if (r.scoresIndeterminados.isNotEmpty() || r.variablesFaltantes.isNotEmpty()) {
                 sb.append(" Valoración parcial: faltan ")
                 sb.append((r.scoresIndeterminados + r.variablesFaltantes).distinct().joinToString(", "))
                 sb.append(".")
             }
-            return Explicacion("FALLBACK", sb.toString(), emptyList(), emptyList())
+            return Explicacion("FALLBACK", sb.toString(), emptyList(), emptyList(), motivo, salidaCruda)
         }
 
         /** Parseo + validacion (B6) de la salida cruda del LLM. */
