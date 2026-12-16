@@ -151,6 +151,42 @@ class TriajeContrato130Test {
         assertNull(r.validoHastaMs)
     }
 
+    @Test fun evaluador_aplica_ttl_antes_de_disparar_reglas() {
+        val stale = m("sintoma_dolor_toracico", true,
+            timestamp = now - 2 * CatalogoMedidas.HORA - 1)
+        val oldResult = EvaluadorTriaje130().evaluar(
+            mapOf("sintoma_dolor_toracico" to stale), now, elapsedNow, boot,
+            hoy = LocalDate.of(2026, 12, 17)
+        )
+        assertFalse(oldResult.triaje.nivelAlerta == "ROJO")
+        assertNull(oldResult.sanitizacion.datos.sintomaDolorToracico)
+
+        val freshResult = EvaluadorTriaje130().evaluar(
+            mapOf("sintoma_dolor_toracico" to m("sintoma_dolor_toracico", true)),
+            now, elapsedNow, boot, hoy = LocalDate.of(2026, 12, 17)
+        )
+        assertEquals("ROJO", freshResult.triaje.nivelAlerta)
+        assertEquals("SG-011", freshResult.triaje.motivoReglaId)
+    }
+
+    @Test fun sensor_movil_solo_alimenta_correlaciones_y_no_scores() {
+        val r = EvaluadorTriaje130().evaluar(
+            mapOf(
+                "anio_nacimiento" to m("anio_nacimiento", 1980),
+                "vision_vfc" to m("vision_vfc", 45.0, procedencia = Procedencia.SENSOR_MOVIL),
+                "sueno_horas" to m("sueno_horas", 5.0, procedencia = Procedencia.SENSOR_MOVIL)
+            ),
+            now, elapsedNow, boot, hoy = LocalDate.of(2026, 12, 17)
+        )
+        assertEquals("AMARILLO", r.triaje.nivelAlerta)
+        assertTrue(r.triaje.correlaciones.any { it.id == "COR-001" && it.disparada })
+        assertEquals(
+            Scores.calcular("NEWS2", DatosPaciente(edad = 45)),
+            Scores.calcular("NEWS2", r.sanitizacion.datos)
+        )
+        assertTrue(SafetyGate.disparadas(r.sanitizacion.datos).isEmpty())
+    }
+
     @Test fun variable_sin_politica_se_descarta() {
         val r = clean("campo_inventado" to Medida(
             valor = 1, timestampMs = now, procedencia = Procedencia.MANUAL, ttlMs = null
