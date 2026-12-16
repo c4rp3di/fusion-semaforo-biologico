@@ -95,10 +95,13 @@ Java_com_tuu_semaforo_NativeIA_generate(JNIEnv * env, jobject, jstring prompt, j
                                         static_cast<int32_t>(tokens.size()),
                                         true, true);
     env->ReleaseStringUTFChars(prompt, text);
+    LOGI("generate: n_prompt=%d max_tokens=%d", n_prompt, max_tokens);
     if (n_prompt <= 0) {
+        LOGE("generate: tokenizacion vacia");
         return env->NewStringUTF("");
     }
     tokens.resize(n_prompt);
+    LOGI("generate: ultimo token del prompt=%d", tokens[n_prompt - 1]);
 
     // Estado limpio en cada peticion (un solo turno).
     llama_memory_clear(llama_get_memory(g_ctx), true);
@@ -118,17 +121,24 @@ Java_com_tuu_semaforo_NativeIA_generate(JNIEnv * env, jobject, jstring prompt, j
             break;
         }
         tok = llama_sampler_sample(g_smp, g_ctx, -1);
+        if (i < 4 || llama_vocab_is_eog(vocab, tok)) {
+            LOGI("generate: paso=%d tok=%d eog=%d", i, tok,
+                 llama_vocab_is_eog(vocab, tok) ? 1 : 0);
+        }
         if (llama_vocab_is_eog(vocab, tok)) {
+            LOGI("generate: EOG en el paso %d, out_len=%zu", i, out.size());
             break;
         }
         const int n = llama_token_to_piece(vocab, tok, piece,
                                            static_cast<int32_t>(sizeof(piece)),
                                            0, true);
         if (n <= 0) {
+            LOGE("generate: token_to_piece=0 en el paso %d (tok=%d)", i, tok);
             break;
         }
         out.append(piece, static_cast<size_t>(n));
     }
+    LOGI("generate: fin out_len=%zu", out.size());
     return env->NewStringUTF(out.c_str());
 }
 
