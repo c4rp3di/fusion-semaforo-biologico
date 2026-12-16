@@ -102,20 +102,21 @@ class MedPsyExplainer {
      */
     fun explicar(modelPath: String?, r: ResultadoTriaje, datosClave: Set<String> = emptySet()): Explicacion {
         val ruta = modelPath
-        if (ruta == null || !File(ruta).exists()) return fallback(r)
+        if (ruta == null || !File(ruta).exists()) return fallback(r, "modelo_ausente")
         return try {
-            if (!NativeIA.initEngine(ruta)) return fallback(r)
+            if (!NativeIA.initEngine(ruta)) return fallback(r, "init_fallo")
             val salida = try {
                 NativeIA.generate(promptChatMl(entradaJson(r)), N_PREDICT_EXPLICADOR)
             } finally {
                 try { NativeIA.freeEngine() } catch (e: Exception) { /* ya libre */ }
             }
-            val v = parsearYValidar(salida ?: "", r.nivelAlerta, datosClave)
+            if (salida.isNullOrBlank()) return fallback(r, "salida_vacia")
+            val v = parsearYValidar(salida, r.nivelAlerta, datosClave)
             if (v.valido && v.explicacion != null)
                 Explicacion("MEDPSY", v.explicacion, v.recomendaciones, v.preguntasSugeridas)
-            else fallback(r)
+            else fallback(r, v.motivo, salida)
         } catch (e: Exception) {
-            fallback(r)
+            fallback(r, "excepcion:" + (e.message ?: e.javaClass.simpleName))
         }
     }
 }
