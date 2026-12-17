@@ -174,4 +174,4 @@
 - El detalle extrae solo zona y estado; fija la interpretación en `NO_EVALUABLE` y aclara que no significa normalidad/ausencia de lesión ni que la fotografía se conserve.
 - El PDF local incluye la misma nota descriptiva y no adjunta imágenes.
 - Se añaden pruebas unitarias del formato de detalle y de zonas desconocidas.
-- Cambios agrupados; Run CI pendiente. Sin validación en dispositivo.
+- Cambios agrupados; Run #114 (ID `50042852804`): SUCCESS. Compilación, APK debug, tests unitarios, gates zero-network pre/post-build, marcado, publicación y limpieza: success. Artefacto `semaforo-debug-c904db221f5d6f3bf379128f1a858f6b86669096`, 35.227.816 bytes; SHA-256 `b369b606c5a6cf69d01b992caddb64d2e0b1a6ff87365d4daca9df0bcfc610dd`. Sin validación en dispositivo.

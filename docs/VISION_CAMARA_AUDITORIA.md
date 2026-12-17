@@ -173,3 +173,6 @@ La implementación V1b se integró en el commit `5a495629fd99037e2cf44d5fc199590
 
 
 La guía de captura por zona y el bloqueo de linterna para la zona ocular se integraron en el commit `39d7c97c0a3d5ff3a01362e2de3ad0af2db330d4`; Run #113 terminó SUCCESS (compilación APK, tests unitarios y gates zero-network). La validación funcional en Xiaomi sigue pendiente.
+
+
+La integración del evento visual en Historial y PDF se compiló y pasó CI en Run #114 (SUCCESS). La prueba de captura y consulta del Historial en Xiaomi 13T Pro aún no se ha realizado.
