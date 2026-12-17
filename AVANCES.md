@@ -214,4 +214,6 @@
 - PercepcionService sincroniza creación/finalización de sesiones con el ciclo de vida del servicio y pasa la sesión a cada escritura derivada.
 - Workflow bunker-ci pasa de ejecutar solo tests *Triaje* a ejecutar la suite completa testDebugUnitTest, incluyendo CaptureSessionTest.
 - Se amplían pruebas de la sesión para operaciones permitidas antes de cancelar y bloqueadas después.
-- Pendiente: revisar diff y ejecutar Run #117.
+- Run #117 (ID 50129685848): FAILURE en compileDebugKotlin. Causa localizada: faltaba la llave final de cierre de la clase PercepcionService.kt (línea 280). La compilación no llegó a tests ni gate APK. Corrección preparada para el siguiente run.
+
+- Corrección posterior a Run #117: se añade la llave final de cierre de PercepcionService.kt. Se conserva la suite completa en CI; pendiente Run #118.
