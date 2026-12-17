@@ -336,4 +336,3 @@ class AjustesActivity : Activity() {
         }.start()
     }
 }
-}
