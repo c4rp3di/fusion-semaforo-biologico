@@ -111,3 +111,8 @@
 - El informe se genera sin invocar inferencia; el snapshot nativo conserva métricas de la última ejecución tras liberar el motor.
 - Revisión post-CI: se detectó que onResume podía refrescar el estado de pantalla y borrar el texto del informe antes de completar la exportación SAF. Se preserva ahora el texto/estado del diagnóstico al aplicar un nuevo estado del controlador.
 - Pendiente tras la siguiente compilación: prueba real en Xiaomi 13T Pro de generación, copia y guardado TXT; verificar en el informe el estado Vulkan/modelo en el dispositivo. CI verde no sustituye esa comprobación.
+
+
+- Run #110 (ID 50034624353): SUCCESS sobre commit e1f7944e4bae8f66b8bfa1c543b14e0b7c521223. APK debug, tests unitarios, gates zero-network pre/post-build, marcado de commit y publicación: success.
+- La corrección de conservación del informe al volver de SAF está compilada y cubierta por CI; falta validarla en el dispositivo con una exportación real.
+- Estado de la función: implementada en código y CI verde. Validación en Xiaomi pendiente. No afirmar que Vulkan descarga capas reales: la API pública consultada no expone ese dato.
