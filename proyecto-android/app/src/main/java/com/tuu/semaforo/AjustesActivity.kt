@@ -18,7 +18,11 @@ import com.tuu.semaforo.medpsy.MedPsyExplainer
 import com.tuu.semaforo.medpsy.TextosFijos
 import com.tuu.semaforo.triaje.DatosPaciente
 import com.tuu.semaforo.triaje.ResultadoTriaje
-import com.tuu.semaforo.triaje.TriajeEngine
+import com.tuu.semaforo.triaje.CatalogoMedidas
+import com.tuu.semaforo.triaje.EvaluadorTriaje130
+import com.tuu.semaforo.triaje.Medida
+import com.tuu.semaforo.triaje.Procedencia
+import java.time.LocalDate
 import com.tuu.semaforo.medpsy.ModelInstaller
 import java.io.File
 
@@ -148,15 +152,28 @@ class AjustesActivity : Activity() {
     // metricas de carga/inferencia en el log (tag Semaforo, solo debug).
 
     private fun casoEjemplo(sano: Boolean): ResultadoTriaje {
-        val engine = TriajeEngine()
-        return if (sano) engine.evaluar(DatosPaciente(
-            edad = 40, frecuenciaRespiratoria = 14, spo2 = 97, temperatura = 36.8f,
-            tensionSistolica = 120, tensionDiastolica = 80, ocrPulso = 70,
-            nivelConcienciaAcvpu = "Alert", oxigenoSuplementario = false))
-        else engine.evaluar(DatosPaciente(
-            edad = 70, frecuenciaRespiratoria = 26, spo2 = 91, temperatura = 38.5f,
-            tensionSistolica = 95, tensionDiastolica = 55, ocrPulso = 115,
-            nivelConcienciaAcvpu = "Alert", oxigenoSuplementario = false))
+        // Incluso los casos de demostración atraviesan el contrato 1.3.0.
+        val now = System.currentTimeMillis()
+        val medidas = linkedMapOf<String, Medida>()
+        fun add(variable: String, valor: Any) {
+            val politica = CatalogoMedidas.todas.getValue(variable)
+            medidas[variable] = Medida(
+                valor = valor,
+                timestampMs = now,
+                procedencia = Procedencia.MANUAL,
+                ttlMs = politica.ttlMs
+            )
+        }
+        add("fecha_nacimiento", LocalDate.of(if (sano) 1986 else 1956, 1, 1))
+        add("frecuencia_respiratoria", if (sano) 14 else 26)
+        add("spo2", if (sano) 97 else 91)
+        add("temperatura", if (sano) 36.8 else 38.5)
+        add("tension_sistolica", if (sano) 120 else 95)
+        add("tension_diastolica", if (sano) 80 else 55)
+        add("ocr_pulso", if (sano) 70 else 115)
+        add("nivel_conciencia_acvpu", "Alert")
+        add("oxigeno_suplementario", false)
+        return EvaluadorTriaje130().evaluar(medidas, now).triaje
     }
 
     private fun probarExplicacion(salida: TextView, sano: Boolean = false) {

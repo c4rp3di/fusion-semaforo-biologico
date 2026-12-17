@@ -145,6 +145,29 @@ class TriajeContrato130Test {
         assertEquals(2_000L, r.antiguedadMaxMs)
     }
 
+    @Test fun tos_tipo_fuera_del_enum_se_descarta() {
+        val r = clean("tos_tipo" to m(
+            "tos_tipo", "productiva", procedencia = Procedencia.SENSOR_MOVIL
+        ))
+        assertNull(r.datos.tosTipo)
+        assertEquals("TIPO_INVALIDO", r.descartadas["tos_tipo"])
+    }
+
+    @Test fun valores_de_piel_fuera_de_cero_a_uno_se_descartan() {
+        val r = clean(
+            "piel_riesgo_maligno" to m(
+                "piel_riesgo_maligno", 1.2, procedencia = Procedencia.SENSOR_MOVIL
+            ),
+            "piel_calidad_foto" to m(
+                "piel_calidad_foto", -0.1, procedencia = Procedencia.SENSOR_MOVIL
+            )
+        )
+        assertNull(r.datos.pielRiesgoMaligno)
+        assertNull(r.datos.pielCalidadFoto)
+        assertEquals("TIPO_INVALIDO", r.descartadas["piel_riesgo_maligno"])
+        assertEquals("TIPO_INVALIDO", r.descartadas["piel_calidad_foto"])
+    }
+
     @Test fun tipo_incorrecto_se_descarta_sin_llegar_al_motor() {
         val r = clean("spo2" to m("spo2", "91"))
         assertNull(r.datos.spo2)

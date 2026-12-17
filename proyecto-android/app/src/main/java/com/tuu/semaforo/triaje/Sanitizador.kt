@@ -159,9 +159,12 @@ object Sanitizador {
             "sintoma_reaccion_alergica_grave", "oxigeno_suplementario",
             "toma_anticoagulantes", "ojos_ictericia" -> valor is Boolean
             "nivel_conciencia_acvpu" -> valor is String && (valor == "Alert" || valor == "CVPU")
-            "tos_tipo" -> valor is String
-            "vision_vfc", "sueno_horas", "voz_jitter", "voz_shimmer",
-            "piel_riesgo_maligno", "piel_calidad_foto", "temperatura",
+            // El contrato de correlaciones solo admite estas dos categorías.
+            "tos_tipo" -> valor is String && valor in setOf("seca", "humeda")
+            // Ambos campos son proporciones normalizadas [0, 1].
+            "piel_riesgo_maligno", "piel_calidad_foto" ->
+                numero() && (valor as Number).toDouble() in 0.0..1.0
+            "vision_vfc", "sueno_horas", "voz_jitter", "voz_shimmer", "temperatura",
             "voz_hnr", "voz_rms", "vision_tension_mandibular",
             "ble_peso", "ocr_colesterol" -> numero()
             else -> valor is Number || valor is Boolean || valor is String
