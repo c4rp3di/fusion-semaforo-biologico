@@ -28,7 +28,7 @@ class TriajeEngine {
 
     private class Sanitizado(val datos: DatosPaciente, val fueraDeRango: List<String>)
 
-    fun evaluar(entrada: DatosPaciente): ResultadoTriaje {
+    fun evaluar(\n        entrada: DatosPaciente,\n        requiereConfirmacionAnticoagulantes: Boolean = false\n    ): ResultadoTriaje {
         // ---- 1) ABSTENCION_MENOR: no se emite nivel ----
         if (entrada.edad != null && entrada.edad < 18) {
             return ResultadoTriaje("ABSTENCION_MENOR", null, "MINIMA",
@@ -40,7 +40,7 @@ class TriajeEngine {
         val d = s.datos
 
         // ---- 3) Safety Gate ----
-        val disparos = SafetyGate.disparadas(d)
+        val disparos = SafetyGate.disparadas(d, requiereConfirmacionAnticoagulantes)
         if (disparos.isNotEmpty()) {
             return ResultadoTriaje(
                 "ROJO", disparos.first().id, cobertura(d), s.fueraDeRango,

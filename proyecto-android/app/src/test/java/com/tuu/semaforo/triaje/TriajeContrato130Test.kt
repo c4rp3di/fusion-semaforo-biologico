@@ -188,6 +188,47 @@ class TriajeContrato130Test {
         assertTrue(SafetyGate.disparadas(r.sanitizacion.datos).isEmpty())
     }
 
+    @Test fun sangrado_con_anticoagulacion_no_confirmada_dispara_sg014_bis() {
+        val result = EvaluadorTriaje130().evaluar(
+            mapOf(
+                "sintoma_sangrado_activo" to m("sintoma_sangrado_activo", true)
+            ),
+            now, elapsedNow, boot, hoy = LocalDate.of(2026, 12, 17)
+        )
+        assertEquals("ROJO", result.triaje.nivelAlerta)
+        assertEquals("SG-014-bis", result.triaje.motivoReglaId)
+        assertTrue(result.sanitizacion.requiereConfirmacionAnticoagulantes)
+    }
+
+    @Test fun sangrado_con_anticoagulacion_false_antigua_dispara_sg014_bis() {
+        val result = EvaluadorTriaje130().evaluar(
+            mapOf(
+                "sintoma_sangrado_activo" to m("sintoma_sangrado_activo", true),
+                "toma_anticoagulantes" to m(
+                    "toma_anticoagulantes", false,
+                    timestamp = now - 31 * CatalogoMedidas.DIA,
+                    bootCount = boot - 1, elapsed = null
+                )
+            ),
+            now, elapsedNow, boot, hoy = LocalDate.of(2026, 12, 17)
+        )
+        assertEquals("ROJO", result.triaje.nivelAlerta)
+        assertEquals("SG-014-bis", result.triaje.motivoReglaId)
+        assertEquals(false, result.sanitizacion.datos.tomaAnticoagulantes)
+        assertTrue(result.sanitizacion.requiereConfirmacionAnticoagulantes)
+    }
+
+    @Test fun sangrado_con_anticoagulacion_false_confirmada_no_dispara_sg014() {
+        val result = EvaluadorTriaje130().evaluar(
+            mapOf(
+                "sintoma_sangrado_activo" to m("sintoma_sangrado_activo", true),
+                "toma_anticoagulantes" to m("toma_anticoagulantes", false)
+            ),
+            now, elapsedNow, boot, hoy = LocalDate.of(2026, 12, 17)
+        )
+        assertFalse(result.triaje.nivelAlerta == "ROJO")
+    }
+
     @Test fun variable_sin_politica_se_descarta() {
         val r = clean("campo_inventado" to Medida(
             valor = 1, timestampMs = now, procedencia = Procedencia.MANUAL, ttlMs = null

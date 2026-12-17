@@ -1,18 +1,18 @@
 package com.tuu.semaforo.triaje
 
 /**
- * Bloque 4.1: Safety Gate con las 14 reglas ACTIVAS de triaje_rules.json
- * v1.1.0-final (SG-001 a SG-014). Logica Tri: una variable null es U y una
+ * Bloque 4.1: Safety Gate con SG-001..SG-014 y SG-014-bis del contrato 1.3.0.
+ * Logica Tri: una variable null es U y una
  * regla solo se DISPARA si su condicion es T.
  */
 object SafetyGate {
 
     data class Disparo(val id: String)
 
-    val IDS: List<String> = (1..14).map { "SG-%03d".format(it) }
+    val IDS: List<String> = (1..14).map { "SG-%03d".format(it) } + "SG-014-bis"
 
     /** Todas las reglas disparadas, en orden de id. */
-    fun disparadas(d: DatosPaciente): List<Disparo> {
+    fun disparadas(\n        d: DatosPaciente,\n        requiereConfirmacionAnticoagulantes: Boolean = false\n    ): List<Disparo> {
         val out = mutableListOf<Disparo>()
         fun add(id: String, t: Tri) { if (t == Tri.T) out.add(Disparo(id)) }
 
@@ -42,7 +42,7 @@ object SafetyGate {
     }
 
     /** Compatibilidad: primer disparo o null. */
-    fun evaluar(d: DatosPaciente): Disparo? = disparadas(d).firstOrNull()
+    fun evaluar(\n        d: DatosPaciente,\n        requiereConfirmacionAnticoagulantes: Boolean = false\n    ): Disparo? = disparadas(d, requiereConfirmacionAnticoagulantes).firstOrNull()
 
     /** Variable derivada: indice_shock = ocr_pulso / tension_sistolica. */
     fun indiceShock(d: DatosPaciente): Double? {
