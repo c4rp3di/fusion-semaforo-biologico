@@ -76,4 +76,17 @@
 - Hallazgo de parser: se buscaban las primeras/últimas llaves antes de detectar `<think>`; podía interpretar el ejemplo JSON del razonamiento como respuesta final y devolver `explicacion_ausente`.
 - Hallazgo de diagnóstico: `outputLen` medía la longitud del texto de fallback, no la salida del modelo. El tiempo total tampoco separaba carga de inferencia.
 - Corrección preparada: prompt de sistema en español, rechazo explícito de etiquetas `<think>` antes del parseo, clasificación de JSON abierto como truncado y medición separada de carga e inferencia.
-- Pendiente: verificar el run CI y repetir una única prueba controlada en dispositivo. El rendimiento real y el uso efectivo de Vulkan siguen sin estar demostrados por este diagnóstico.
+- Run #107: SUCCESS (17-12-2026), workflow bunker-ci, commit `dabb8dd5e43f24d15eca0373383dcb14326ee0be`. Compilación, APK debug, tests unitarios, gates zero-network pre/post-build, marcado y publicación del APK: success.
+- La corrección de código queda integrada y compilada en CI; todavía no está validada en el Xiaomi. Pendiente repetir una prueba controlada y comprobar si MedPsy deja de producir `<think>`/FALLBACK. El rendimiento real y el uso efectivo de Vulkan siguen sin estar demostrados por este diagnóstico.
+
+
+## Diagnóstico general — alcance acordado (17-12-2026)
+
+- El usuario solicita ampliar el botón de diagnóstico: no limitarlo a la última prueba de MedPsy, sino generar un volcado técnico general aunque no se haya ejecutado una prueba.
+- Alcance propuesto para la siguiente fase: snapshot de app/dispositivo/Android/build; estado e integridad conocida del modelo; estado del motor nativo y backend; tiempos, tokens, finish reason y contexto cuando el backend los exponga; memoria y errores técnicos recientes; comprobaciones de arranque.
+- Fuente de datos: registro técnico propio de la app (Kotlin y JNI/C++), limitado y rotatorio. No prometer lectura completa de Logcat: Android no la permite a una app ordinaria sin privilegios especiales.
+- Privacidad por defecto: excluir respuestas, medidas, datos personales, historial clínico y prompts. La salida cruda del modelo solo podrá incluirse mediante opción separada y advertencia explícita.
+- No afirmar que Vulkan está usando GPU por el mero hecho de estar compilado/solicitado: distinguir compilado, disponible, solicitado y confirmado; si no hay confirmación fiable, declararlo como no verificable.
+- UX prevista: pantalla de diagnóstico integrada en Compose, acciones Copiar diagnóstico y Exportar TXT. La pantalla Ajustes actual es una Activity clásica; su migración/integración requiere revisar antes el flujo y conservar las acciones existentes.
+- Estado: especificación de alcance registrada; implementación aún no iniciada. Se agrupará con la auditoría de JNI/C++, motor y pantalla de Ajustes para evitar runs innecesarios.
+- Próximos pasos: inspeccionar NativeIA.kt, engine_jni.cpp, CMakeLists.txt, ModelInstaller.kt, MainActivity.kt, SemaforoApp.kt y AjustesActivity.kt; diseñar registro técnico sin datos clínicos; añadir pruebas de redacción/rotación/formato; después commit agrupado y un único run CI.
