@@ -329,3 +329,11 @@ No se declara resuelto el rendimiento ni se atribuye el cuello de botella a CPU/
 
 - Revisión inmediata del diff: se corrigió la ubicación de los campos nuevos dentro del JSON de diagnóstico nativo (no en el bloque de variables globales); `backend_requested` ahora distingue CPU/Vulkan. El setter aplica y limpia `GGML_VK_DISABLE_F16` antes de la inicialización del backend.
 - Se bloquea el lanzamiento de pruebas simultáneas desde Ajustes para evitar carreras sobre la configuración global del JNI. Pendiente verificar compilación en CI.
+
+
+## Revisión de optimizaciones ARM en llama.cpp v1.1.1 — 17-12-2026
+
+- La CMake upstream fijada define `GGML_CPU_ARM_ARCH` con valor por defecto vacío y `GGML_CPU_ALL_VARIANTS=OFF`. En el CMake de ggml-cpu, si no se activa `GGML_NATIVE`, ni se define `GGML_CPU_ARM_ARCH` ni `GGML_CPU_ALL_VARIANTS`, no se añade una arquitectura ARM explícita ni se construyen variantes runtime.
+- Por tanto, el proyecto actual no demuestra que la ruta CPU compile dotprod/i8mm; tampoco se debe afirmar que esas instrucciones están ausentes del todo sin revisar el log real del compilador y los flags finales del runner.
+- `GGML_CPU_ALL_VARIANTS` requiere `GGML_BACKEND_DL`; no se activará a ciegas porque el proyecto enlaza llama.cpp estáticamente. Para el Xiaomi 13T Pro se valorará una arquitectura fija compatible solo tras medir CPU y decidir si el APK debe seguir siendo portable a otros ARM64.
+- Esta revisión es de la fuente upstream v1.1.1; no modifica CMake ni el binario.
