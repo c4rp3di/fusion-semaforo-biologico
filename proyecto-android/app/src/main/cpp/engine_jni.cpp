@@ -52,12 +52,6 @@ static int g_last_generated_tokens = 0;
 static int g_last_max_tokens = 0;
 static int g_last_context_tokens = 0;
 static double g_last_generation_ms = 0.0;
-            << "\"prompt_eval_ms\":" << g_last_prompt_eval_ms << ","
-            << "\"generation_compute_ms\":" << g_last_generation_compute_ms << ","
-            << "\"sampling_ms\":" << g_last_sampling_ms << ","
-            << "\"effective_threads\":" << g_last_effective_threads << ","
-            << "\"gpu_layers_requested\":" << g_gpu_layers_requested << ","
-            << "\"f16_disabled\":" << (g_bench_disable_f16 ? "true" : "false") << ","
 static double g_last_tokens_per_second = 0.0;
 static std::string g_last_finish_reason = "NOT_RUN";
 static std::string g_last_error = "NONE";
@@ -463,7 +457,7 @@ Java_com_tuu_semaforo_NativeIA_nativeDiagnostics(JNIEnv * env, jobject) {
         << "\"engine_initialized\":" << (g_ctx && g_model && g_smp ? "true" : "false") << ","
         << "\"last_model_load_succeeded\":" << (g_last_load_succeeded ? "true" : "false") << ","
         << "\"backend_initialized\":" << (g_backend_initialized ? "true" : "false") << ","
-        << "\"backend_requested\":\"Vulkan\","
+        << "\"backend_requested\":\"" << (g_gpu_layers_requested > 0 ? "Vulkan" : "CPU") << "\","
 #ifdef SEMAFORO_VULKAN_COMPILED
         << "\"vulkan_compiled\":true,"
 #else
@@ -490,6 +484,12 @@ Java_com_tuu_semaforo_NativeIA_nativeDiagnostics(JNIEnv * env, jobject) {
             << "\"max_tokens\":" << g_last_max_tokens << ","
             << "\"context_tokens\":" << g_last_context_tokens << ","
             << "\"generation_ms\":" << g_last_generation_ms << ","
+            << "\"prompt_eval_ms\":" << g_last_prompt_eval_ms << ","
+            << "\"generation_compute_ms\":" << g_last_generation_compute_ms << ","
+            << "\"sampling_ms\":" << g_last_sampling_ms << ","
+            << "\"effective_threads\":" << g_last_effective_threads << ","
+            << "\"gpu_layers_requested\":" << g_gpu_layers_requested << ","
+            << "\"f16_disabled\":" << (g_bench_disable_f16 ? "true" : "false") << ","
             << "\"tokens_per_second\":" << g_last_tokens_per_second
         << "}"
     << "}";
