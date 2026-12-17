@@ -195,3 +195,13 @@
 - Secuencia priorizada: (1) soberanía/cancelación efectiva del servicio, (2) fiabilidad y política de captura pasiva, (3) contratos de señal, (4) integración MedPsy, (5) chat, (6) motores pendientes y (7) persistencia longitudinal.
 - No se modificó código de aplicación ni se pidió prueba en dispositivo en esta auditoría. Último run consultado: #115 SUCCESS; no equivale a validación funcional en Xiaomi.
 - `PLAN.md` queda como especificación arquitectónica principal; decisiones posteriores aprobadas por el usuario prevalecen.
+
+
+## Bloque de soberanía — cancelación efectiva de capturas (en preparación)
+
+- Auditoría de PLAN.md identificó que detener PercepcionService no cancelaba explícitamente un hilo de captura ya iniciado por ACTION_USER_PRESENT.
+- Se prepara una sesión cancelable compartida por AudioRecord y CameraX; la parada del servicio libera el recurso activo y evita guardar resultados después de la cancelación.
+- VisionCapturer deja de usar unbindAll() (que podía afectar a otros casos de uso CameraX) y pasa a liberar solo su ImageAnalysis; se añade sincronización de muestras y cierre del executor.
+- La notificación pasa a IMPORTANCE_LOW para seguir siendo visible como notificación FGS sin sonido; conserva el gesto de deslizar y acción explícita de detener.
+- Se añaden pruebas unitarias puras para cancelación idempotente, registro tardío y liberación de callbacks.
+- Pendiente: revisar diff, ejecutar CI y verificar logs del run. La política de frecuencia de ACTION_USER_PRESENT y la semántica de señales visuales quedan fuera de este cambio.
