@@ -374,3 +374,6 @@ No se declara resuelto el rendimiento ni se atribuye el cuello de botella a CPU/
 - Commits de implementación en main: `69d9e30a9887eac078491954364322f2a1c4c758` (primera integración), `e5af78f8f3edef051dccb6d11448dd5715959ccc` (resumen comparativo/estado térmico) y `4a11480a8bd1ac00380be492eeb261a7f5ac2ab2` (corrección de cierre de clase detectada en revisión estática).
 - Estado al registrar: pendiente de verificar el run CI asociado al último commit y de prueba real en Xiaomi 13T Pro. No instalar hasta confirmar CI verde. CI no demuestra rendimiento en dispositivo.
 - Nota de ejecución: las cinco inferencias pueden tardar muchos minutos porque cada perfil vuelve a cargar el GGUF y el caso de referencia ha tardado ~138 s en Vulkan. Mantener el teléfono despierto y no usar otras funciones durante el benchmark. La lectura térmica es el estado térmico global de Android, no una temperatura exacta del chip.
+
+
+- Ajuste adicional en commit `548c1e5b0fd7abaeb350d0a5f333fe023ed4871a`: pantalla permanece activa durante la batería, barra de progreso refleja el perfil en curso, estado térmico se registra también al finalizar cada inferencia y la restauración de configuración JNI queda protegida ante errores de enlace. Run #132 (ID `50165878205`) encolado/en curso al registrar; no hay resultado CI todavía.
