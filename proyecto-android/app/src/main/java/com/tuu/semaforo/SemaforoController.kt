@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
 import com.tuu.semaforo.triaje.EvaluadorTriaje130
+import com.tuu.semaforo.medpsy.ModelInstaller
 import com.tuu.semaforo.triaje.MedidasRepository
 import com.tuu.semaforo.ui.EventoHistorialUi
 import com.tuu.semaforo.ui.NivelUi
@@ -50,6 +51,7 @@ class SemaforoController(context: Context) {
             else -> NivelUi.INDETERMINADO
         }
         val monitor = prefs.getBoolean("monitorizacion_activa", false)
+        val modeloInstalado = ModelInstaller.modeloInstalado(app)
         val numero = prefs.getString("numero_emergencias", "112") ?: "112"
         val pendientes = buildList {
             if (evaluacion.sanitizacion.requiereConfirmacionEdad) add("Confirma la fecha de nacimiento.")
@@ -84,7 +86,7 @@ class SemaforoController(context: Context) {
             tendencias = tendencias,
             diasConDatos = 0,
             monitorizacionActiva = monitor,
-            modeloInstalado = false,
+            modeloInstalado = modeloInstalado,
             chatDisponible = false,
             confirmacionesPendientes = pendientes,
             onboardingCompletado = perfil?.onboardingCompleto == true

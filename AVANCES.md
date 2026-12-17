@@ -53,4 +53,7 @@
 - El FAB Escanear solicita CAMERA solo al abrir el importador OCR; Analizar voz solicita RECORD_AUDIO solo al abrir la captura de 10 s.
 - La monitorización queda apagada por defecto y solo se inicia desde Ajustes tras consentimiento y permisos de cámara/micrófono/notificaciones. Si se revoca un permiso, se detiene.
 - El episodio ROJO se actualiza tras la evaluación; el acuse no lo cierra por sí solo.
-- Pendiente de conectar: exportación PDF, chat local validado, estado real del modelo instalado, métricas de días comparables y validación del flujo completo en dispositivo.
+- Run #103: success; MainActivity Compose, controlador, permisos bajo demanda y evaluación real compilan y pasan gates.
+- Exportación PDF bajo petición del usuario en preparación: selector SAF, eventos descifrados solo en memoria y archivo local elegido por el usuario.
+- Estado de instalación del modelo conectado a ModelInstaller; el chat sigue deshabilitado hasta implementar y validar su contrato específico.
+- Pendiente: tendencias con al menos siete días comparables y validación del flujo completo en dispositivo.

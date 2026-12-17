@@ -26,6 +26,12 @@ class MainActivity : ComponentActivity() {
     private var accionPendiente: String? = null
     private val executor = Executors.newSingleThreadExecutor()
 
+    private val pdfLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null) exportarHistorialPdf(uri)
+    }
+
     private val permisosLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { resultado ->
@@ -84,7 +90,7 @@ class MainActivity : ComponentActivity() {
                     },
                     onEnviarChat = { },
                     onExportarPdf = {
-                        Toast.makeText(this, "La exportación PDF se conectará en la siguiente fase.", Toast.LENGTH_SHORT).show()
+                        pdfLauncher.launch("Semaforo-Biologico-Historial.pdf")
                     },
                     onNumeroEmergenciasChange = { numero ->
                         controller.guardarNumeroEmergencias(numero)
@@ -158,6 +164,19 @@ class MainActivity : ComponentActivity() {
         val numero = uiState.numeroEmergencias.filter { it.isDigit() || it == '+' }
         if (numero.isNotBlank()) {
             startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", numero, null)))
+        }
+    }
+
+    private fun exportarHistorialPdf(destino: Uri) {
+        executor.execute {
+            val correcto = HistorialPdfExporter.exportar(this, destino)
+            runOnUiThread {
+                Toast.makeText(
+                    this,
+                    if (correcto) "Historial PDF exportado." else "No se pudo exportar el historial.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
