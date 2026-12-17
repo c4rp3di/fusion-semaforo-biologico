@@ -349,3 +349,6 @@ No se declara resuelto el rendimiento ni se atribuye el cuello de botella a CPU/
 
 - Corrección de UI detectada al revisar el diff de #127: faltaba activar `pruebaEnCurso` al iniciar (la protección existía pero permanecía siempre falsa). Se activa antes de lanzar el hilo, y se hace Ajustes desplazable para que los controles de benchmark/copia sean accesibles en móvil. Se corrige el salto de línea de la ventana de salida cruda.
 - Run #128 será el CI de esta corrección; #126 y #127 siguen pendientes al registrar esta nota.
+
+
+- Run #126 (ID `50159633327`), commit `a5ad42a01a2af6b3038b2ca28630b7a26334a98d`: SUCCESS. Compilación Kotlin/C++, APK debug, suite completa de tests, gate zero-network pre-build y post-build, marcado y publicación: success. Artefacto `semaforo-debug-a5ad42a01a2af6b3038b2ca28630b7a26334a98d`, 35.228.258 bytes; digest `sha256:d8a51f687254f80290bdbc2580539b3305423ea9b09a6c469ac43ca20bd4f355`. Esta versión contiene la configuración CPU/Vulkan, hilos, F16 y métricas desglosadas, pero no incluye aún el guard de concurrencia y ajuste de entorno añadido en #127.
