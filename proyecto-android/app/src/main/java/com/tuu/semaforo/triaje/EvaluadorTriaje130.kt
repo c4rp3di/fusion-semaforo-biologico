@@ -29,7 +29,10 @@ class EvaluadorTriaje130(
             hoy = hoy
         )
         return Resultado(
-            triaje = motor.evaluar(\n                saneado.datos,\n                requiereConfirmacionAnticoagulantes = saneado.requiereConfirmacionAnticoagulantes\n            ),
+            triaje = motor.evaluar(
+                saneado.datos,
+                requiereConfirmacionAnticoagulantes = saneado.requiereConfirmacionAnticoagulantes
+            ),
             sanitizacion = saneado
         )
     }

@@ -28,7 +28,10 @@ class TriajeEngine {
 
     private class Sanitizado(val datos: DatosPaciente, val fueraDeRango: List<String>)
 
-    fun evaluar(\n        entrada: DatosPaciente,\n        requiereConfirmacionAnticoagulantes: Boolean = false\n    ): ResultadoTriaje {
+    fun evaluar(
+        entrada: DatosPaciente,
+        requiereConfirmacionAnticoagulantes: Boolean = false
+    ): ResultadoTriaje {
         // ---- 1) ABSTENCION_MENOR: no se emite nivel ----
         if (entrada.edad != null && entrada.edad < 18) {
             return ResultadoTriaje("ABSTENCION_MENOR", null, "MINIMA",

@@ -12,7 +12,10 @@ object SafetyGate {
     val IDS: List<String> = (1..14).map { "SG-%03d".format(it) } + "SG-014-bis"
 
     /** Todas las reglas disparadas, en orden de id. */
-    fun disparadas(\n        d: DatosPaciente,\n        requiereConfirmacionAnticoagulantes: Boolean = false\n    ): List<Disparo> {
+    fun disparadas(
+        d: DatosPaciente,
+        requiereConfirmacionAnticoagulantes: Boolean = false
+    ): List<Disparo> {
         val out = mutableListOf<Disparo>()
         fun add(id: String, t: Tri) { if (t == Tri.T) out.add(Disparo(id)) }
 
@@ -42,7 +45,10 @@ object SafetyGate {
     }
 
     /** Compatibilidad: primer disparo o null. */
-    fun evaluar(\n        d: DatosPaciente,\n        requiereConfirmacionAnticoagulantes: Boolean = false\n    ): Disparo? = disparadas(d, requiereConfirmacionAnticoagulantes).firstOrNull()
+    fun evaluar(
+        d: DatosPaciente,
+        requiereConfirmacionAnticoagulantes: Boolean = false
+    ): Disparo? = disparadas(d, requiereConfirmacionAnticoagulantes).firstOrNull()
 
     /** Variable derivada: indice_shock = ocr_pulso / tension_sistolica. */
     fun indiceShock(d: DatosPaciente): Double? {
