@@ -182,4 +182,4 @@
 - El botón de captura se deshabilita durante el proceso para impedir registros duplicados por pulsaciones repetidas.
 - La pantalla comunica los estados de captura fallida, no preparada y registro guardado.
 - Tras guardar, la confirmación muestra `NO_EVALUABLE`, explica que la calidad es experimental y que no indica normalidad/ausencia de lesión, informa de que la foto se ha descartado y confirma que el semáforo no cambia.
-- Añadida prueba unitaria de esa confirmación. Run CI pendiente.
+- Añadida prueba unitaria de esa confirmación. Run #115 (ID `50044115605`): SUCCESS. Compilación Kotlin, APK debug, tests unitarios, gates zero-network pre/post-build, marcado, publicación y limpieza: success. Artefacto `semaforo-debug-d479a9614a071d37ed852e9e6815fc34d1408395`, 35.227.220 bytes; SHA-256 `0bedb8d8e5907b4d9837bd2cdb98d73d0f0986e3bc78bad385254f453b42cdab`.

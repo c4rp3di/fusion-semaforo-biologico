@@ -158,3 +158,12 @@ La compilación CI no sustituye la prueba funcional en Xiaomi 13T Pro ni una val
 - Run #114: SUCCESS. Compilación APK, tests unitarios y gates zero-network pre/post-build: success.
 - Artefacto SHA-256: `b369b606c5a6cf69d01b992caddb64d2e0b1a6ff87365d4daca9df0bcfc610dd`.
 - El Historial y PDF presentan zona y abstención visual sin almacenar ni exportar fotografías.
+
+
+## Validación de captura — Run #115
+
+- Commit: `d479a9614a071d37ed852e9e6815fc34d1408395`.
+- Run #115 (17-12-2026): SUCCESS. Compilación APK, tests unitarios y gates zero-network pre/post-build: success.
+- Artefacto SHA-256: `0bedb8d8e5907b4d9837bd2cdb98d73d0f0986e3bc78bad385254f453b42cdab`.
+- La pantalla comunica `NO_EVALUABLE`, el carácter experimental/no calibrado de la calidad y el descarte de la foto; el botón evita capturas simultáneas mediante bloqueo temporal.
+- La validación funcional en Xiaomi 13T Pro sigue pendiente.

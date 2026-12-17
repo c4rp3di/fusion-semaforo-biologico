@@ -176,3 +176,6 @@ La guía de captura por zona y el bloqueo de linterna para la zona ocular se int
 
 
 La integración del evento visual en Historial y PDF se compiló y pasó CI en Run #114 (SUCCESS). La prueba de captura y consulta del Historial en Xiaomi 13T Pro aún no se ha realizado.
+
+
+La confirmación de estado `NO_EVALUABLE`, bloqueo de pulsación repetida y mensajes de error de captura se incorporaron en `d479a9614a071d37ed852e9e6815fc34d1408395`; Run #115 finalizó SUCCESS. Validación funcional en dispositivo pendiente.
