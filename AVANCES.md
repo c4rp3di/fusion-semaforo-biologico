@@ -157,3 +157,12 @@
 - Artefacto: `semaforo-debug-5a495629fd99037e2cf44d5fc199590048072c20`, 35.227.033 bytes; SHA-256 `0998ad86dcd0e14ff41fc7ce1ae5d80449266255632a3c5a8db804a7f743b7e7`.
 - Las cinco pruebas de `ObservacionVisualTest` pasaron dentro del job de tests unitarios.
 - Estado: contrato observacional 1.0.0 implementado y compilado en CI. Pendiente prueba funcional de captura/persistencia en Xiaomi 13T Pro. CI verde no equivale a validación clínica.
+
+
+## Guía de captura visual por zona — implementación en preparación (17-12-2026)
+
+- Se añaden instrucciones de encuadre para piel, uñas, ojos y boca; son recomendaciones técnicas de fotografía, no criterios clínicos ni un gate de calidad.
+- La linterna queda deshabilitada para la zona ocular y el método de activación incluye una segunda comprobación, aunque se invoque fuera del botón.
+- La guía de ojo indica iluminación indirecta cómoda y no dirigir linterna/flash al ojo.
+- Se amplían pruebas unitarias para comprobar que las cuatro zonas tienen guía y que solo la zona ocular (además de zonas desconocidas) bloquea la linterna.
+- Cambios agrupados en un único commit; Run CI pendiente. No probado aún en el Xiaomi.

@@ -42,7 +42,9 @@ class VisionScannerActivity : ComponentActivity() {
     private var frontal = false
     private var linterna = false
     private var zona = "piel"
+    private var botonLinterna: Button? = null
     private lateinit var previewView: PreviewView
+    private lateinit var guiaZona: TextView
     private lateinit var resultado: TextView
     private val hiloPrincipal = Handler(Looper.getMainLooper())
     private val execPrincipal = Executor { hiloPrincipal.post(it) }
@@ -69,11 +71,20 @@ class VisionScannerActivity : ComponentActivity() {
         for (z in ZONAS) {
             val b = Button(this)
             b.text = z
-            b.setOnClickListener { zona = z; resultado.text = "Zona: " + z }
+            b.setOnClickListener {
+                zona = z
+                actualizarGuiaZona()
+                resultado.text = "Zona seleccionada: " + z
+            }
             filaZonas.addView(b, LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         ui.addView(filaZonas)
+
+        guiaZona = TextView(this)
+        guiaZona.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        guiaZona.text = GuiaCapturaVisual.instruccion(zona)
+        ui.addView(guiaZona)
 
         val filaControles = LinearLayout(this)
         filaControles.orientation = LinearLayout.HORIZONTAL
@@ -89,10 +100,12 @@ class VisionScannerActivity : ComponentActivity() {
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
         val flash = Button(this)
+        botonLinterna = flash
         flash.text = "Linterna"
         flash.setOnClickListener { alternarLinterna() }
         filaControles.addView(flash, LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        actualizarGuiaZona()
         ui.addView(filaControles)
 
         val capturar = Button(this)
@@ -131,20 +144,51 @@ class VisionScannerActivity : ComponentActivity() {
     }
 
     private fun alternarLinterna() {
+        if (!GuiaCapturaVisual.permiteLinterna(zona)) {
+            apagarLinterna()
+            Toast.makeText(this, "No uses la linterna para fotografiar el ojo.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val c = camara ?: return
-        linterna = !linterna
+        val nuevoEstado = !linterna
         try {
-            c.cameraControl.enableTorch(linterna)
+            c.cameraControl.enableTorch(nuevoEstado)
+            linterna = nuevoEstado
+            actualizarTextoLinterna()
         } catch (e: Exception) {
             linterna = false
+            actualizarTextoLinterna()
             Toast.makeText(this, "Esta cámara no tiene linterna", Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun apagarLinterna() {
-        if (!linterna) return
-        try { camara?.cameraControl?.enableTorch(false) } catch (e: Exception) { /* ya apagada */ }
+        if (linterna) {
+            try { camara?.cameraControl?.enableTorch(false) } catch (e: Exception) { /* ya apagada */ }
+        }
         linterna = false
+        actualizarTextoLinterna()
+    }
+
+    private fun actualizarGuiaZona() {
+        if (!::guiaZona.isInitialized) return
+        guiaZona.text = GuiaCapturaVisual.instruccion(zona)
+        if (!GuiaCapturaVisual.permiteLinterna(zona)) {
+            apagarLinterna()
+        } else {
+            actualizarTextoLinterna()
+        }
+    }
+
+    private fun actualizarTextoLinterna() {
+        botonLinterna?.apply {
+            isEnabled = GuiaCapturaVisual.permiteLinterna(zona)
+            text = when {
+                !GuiaCapturaVisual.permiteLinterna(zona) -> "No usar en ojos"
+                linterna -> "Apagar linterna"
+                else -> "Linterna"
+            }
+        }
     }
 
     private fun capturarFoto() {

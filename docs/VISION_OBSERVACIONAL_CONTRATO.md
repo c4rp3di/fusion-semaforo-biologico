@@ -95,7 +95,18 @@ La puntuación actual combina una estimación de nitidez por Laplaciano y una es
 - No se convierte a porcentaje de probabilidad ni a medida clínica.
 - No se debe mostrar como calidad diagnóstica ni usar para afirmar que una foto permite descartar enfermedad.
 
-## 5. Retención y privacidad
+## 5. Guía técnica de captura por zona
+
+La pantalla ofrece indicaciones de encuadre para reducir errores de uso, no para certificar calidad clínica:
+
+- **Piel:** iluminación ambiental difusa, evitar reflejos/filtros/zoom digital y mantener la cámara estable.
+- **Uña:** encuadrar la uña completa y piel circundante; esmalte o uñas artificiales pueden ocultar el aspecto natural. No se exige retirarlos.
+- **Ojo:** usar luz ambiental indirecta y cómoda. La linterna queda deshabilitada para esta zona y el controlador rechaza igualmente su activación. No dirigir luz intensa al ojo.
+- **Boca:** luz ambiental; abrir solo hasta donde resulte cómodo; no introducir objetos ni tocar la zona para obtener la imagen.
+
+Estas indicaciones no diagnostican, no puntúan la zona y no convierten una captura en evaluable. La guía no actúa como gate de aceptación.
+
+## 6. Retención y privacidad
 
 1. La imagen se mantiene en memoria durante el procesamiento.
 2. El Bitmap se libera incluso si falla el procesamiento.
@@ -106,7 +117,7 @@ La puntuación actual combina una estimación de nitidez por Laplaciano y una es
 
 El seguimiento longitudinal de una lesión, la retención voluntaria de fotografías y la comparación entre capturas no forman parte de 1.0.0.
 
-## 6. Condiciones para futuros modelos
+## 7. Condiciones para futuros modelos
 
 No se conectará un modelo hasta disponer, por cada zona y tarea, de:
 - Identificador, versión, licencia, procedencia, hash SHA-256 y tamaño verificable.
@@ -117,12 +128,14 @@ No se conectará un modelo hasta disponer, por cada zona y tarea, de:
 
 La ausencia de detección nunca debe convertirse en «normal», «sin lesión» o «riesgo bajo». Una captura insuficiente o un modelo no disponible debe producir abstención explícita.
 
-## 7. Pruebas y estado
+## 8. Pruebas y estado
 
 Pruebas unitarias previstas/añadidas:
 - Solo se aceptan las cuatro zonas expuestas en la UI.
 - Dimensiones, timestamps, bootCount y calidad deben respetar sus dominios.
 - La ausencia de modelo conserva `NO_EVALUABLE`.
+- La guía presenta instrucciones para las cuatro zonas.
+- La linterna está prohibida para la zona ocular, también en el controlador y no solo en la UI.
 
 La compilación CI no sustituye la prueba funcional en Xiaomi 13T Pro ni una validación clínica.
 

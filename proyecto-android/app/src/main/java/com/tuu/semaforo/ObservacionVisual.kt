@@ -96,3 +96,21 @@ data class ObservacionVisual(
         val ZONAS_VALIDAS = setOf("piel", "una", "ojo", "boca")
     }
 }
+
+
+/**
+ * Guía técnica de encuadre. No valora lesiones ni certifica que la captura
+ * tenga calidad suficiente para una evaluación clínica.
+ */
+object GuiaCapturaVisual {
+    fun instruccion(zona: String): String = when (zona) {
+        "piel" -> "PIEL · Usa luz ambiental difusa, evita reflejos y filtros, mantén la cámara quieta y deja que enfoque. No uses zoom digital."
+        "una" -> "UÑA · Encuadra la uña completa y algo de piel alrededor. Mantén la mano quieta y usa luz ambiental; el esmalte o las uñas artificiales pueden ocultar el aspecto natural."
+        "ojo" -> "OJO · Usa solo luz ambiental indirecta y cómoda. No dirijas la linterna ni el flash al ojo; no fuerces la apertura ni mantengas la mirada hacia una luz intensa."
+        "boca" -> "BOCA · Usa luz ambiental, abre solo hasta donde resulte cómodo y no introduzcas objetos ni toques zonas sensibles para la fotografía."
+        else -> "Selecciona una zona para ver las indicaciones de encuadre."
+    }
+
+    fun permiteLinterna(zona: String): Boolean =
+        zona in ObservacionVisual.ZONAS_VALIDAS && zona != "ojo"
+}

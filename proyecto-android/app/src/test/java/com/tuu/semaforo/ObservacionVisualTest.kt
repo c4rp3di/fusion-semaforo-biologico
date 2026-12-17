@@ -56,4 +56,23 @@ class ObservacionVisualTest {
         assertEquals(ObservacionVisual.ESTADO_NO_EVALUABLE, caso().estadoEvaluacion)
         assertFalse(caso().estadoEvaluacion == "NORMAL")
     }
+
+    @Test
+    fun guiaTecnicaDisponibleParaLasCuatroZonas() {
+        listOf("piel", "una", "ojo", "boca").forEach { zona ->
+            assertTrue(GuiaCapturaVisual.instruccion(zona).isNotBlank())
+        }
+        assertTrue(GuiaCapturaVisual.instruccion("piel").contains("luz ambiental"))
+        assertTrue(GuiaCapturaVisual.instruccion("una").contains("UÑA"))
+    }
+
+    @Test
+    fun nuncaPermiteLinternaEnOjosNiEnZonasDesconocidas() {
+        assertFalse(GuiaCapturaVisual.permiteLinterna("ojo"))
+        assertFalse(GuiaCapturaVisual.permiteLinterna("desconocida"))
+        assertTrue(GuiaCapturaVisual.permiteLinterna("piel"))
+        assertTrue(GuiaCapturaVisual.permiteLinterna("una"))
+        assertTrue(GuiaCapturaVisual.permiteLinterna("boca"))
+    }
+
 }
