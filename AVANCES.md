@@ -90,3 +90,15 @@
 - UX prevista: pantalla de diagnóstico integrada en Compose, acciones Copiar diagnóstico y Exportar TXT. La pantalla Ajustes actual es una Activity clásica; su migración/integración requiere revisar antes el flujo y conservar las acciones existentes.
 - Estado: especificación de alcance registrada; implementación aún no iniciada. Se agrupará con la auditoría de JNI/C++, motor y pantalla de Ajustes para evitar runs innecesarios.
 - Próximos pasos: inspeccionar NativeIA.kt, engine_jni.cpp, CMakeLists.txt, ModelInstaller.kt, MainActivity.kt, SemaforoApp.kt y AjustesActivity.kt; diseñar registro técnico sin datos clínicos; añadir pruebas de redacción/rotación/formato; después commit agrupado y un único run CI.
+
+
+## Volcado de diagnóstico completo — implementación en preparación (17-12-2026)
+
+- Se inspeccionó el puente JNI, el motor C++, CMake, instalador, explicador MedPsy, MainActivity, UI Compose y Ajustes clásico.
+- Hallazgos: JNI solo devolvía texto; no conservaba tokens, tokens/s ni finish reason. n_gpu_layers=99 era una solicitud, no confirmación del offload real. El instalador calculaba SHA-256 pero no persistía el resultado verificado.
+- Diseño: informe TXT desde Ajustes Compose, generado sin ejecutar inferencia, con copia y exportación SAF; registro técnico rotatorio y persistente (máximo 200 eventos); datos de memoria del sistema/proceso; snapshot JNI de backend, dispositivos, estado del motor y métricas de última generación.
+- Privacidad: excluir por defecto contenido clínico, medidas, respuestas, historial, prompts y salida cruda del modelo. No intentar leer Logcat completo.
+- Vulkan y capas: se informa compilación, disponibilidad comprobable y número de capas solicitado; las capas realmente descargadas se marcarán como no expuestas por la API pública si no existe confirmación fiable.
+- SHA-256: se guardará el hash realmente verificado en nuevas instalaciones. Para modelos instalados antes de esta mejora, el informe distingue hash esperado de hash verificado no registrado.
+- El botón antiguo queda etiquetado como diagnóstico de la última prueba MedPsy; el nuevo volcado general se integra en Ajustes Compose.
+- Implementación preparada: pendiente revisión de inserciones/diffs, commit agrupado y Run CI.

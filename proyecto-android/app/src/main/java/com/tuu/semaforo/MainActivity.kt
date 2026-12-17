@@ -26,6 +26,10 @@ class MainActivity : ComponentActivity() {
     private var accionPendiente: String? = null
     private val executor = Executors.newSingleThreadExecutor()
 
+    private val diagnosticoLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri -> if (uri != null) exportarDiagnosticoTxt(uri) }
+
     private val pdfLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/pdf")
     ) { uri ->
@@ -52,6 +56,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DiagnosticEventLog.initialize(applicationContext)
         controller = SemaforoController(this)
         setContent {
             SemaforoTheme {
@@ -96,6 +101,11 @@ class MainActivity : ComponentActivity() {
                     onNumeroEmergenciasChange = { numero ->
                         controller.guardarNumeroEmergencias(numero)
                         uiState = uiState.copy(numeroEmergencias = numero)
+                    },
+                    onGenerarDiagnostico = ::generarVolcadoDiagnostico,
+                    onCopiarDiagnostico = ::copiarVolcadoDiagnostico,
+                    onExportarDiagnostico = {
+                        if (!uiState.diagnosticoTexto.isNullOrBlank()) diagnosticoLauncher.launch("Semaforo-Biologico-Diagnostico.txt")
                     }
                 )
             }
@@ -165,6 +175,41 @@ class MainActivity : ComponentActivity() {
         val numero = uiState.numeroEmergencias.filter { it.isDigit() || it == '+' }
         if (numero.isNotBlank()) {
             startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", numero, null)))
+        }
+    }
+
+    private fun generarVolcadoDiagnostico() {
+        uiState = uiState.copy(diagnosticoGenerando = true, diagnosticoTexto = null)
+        executor.execute {
+            val informe = runCatching { VolcadoDiagnostico.generar(applicationContext) }
+                .getOrElse { error ->
+                    DiagnosticEventLog.record("ERROR", "diagnostics", "report_generation_failed", error.javaClass.simpleName)
+                    "SEMÁFORO BIOLÓGICO — VOLCADO DE DIAGNÓSTICO\nError al generar informe: ${error.javaClass.simpleName}\n"
+                }
+            runOnUiThread {
+                uiState = uiState.copy(diagnosticoGenerando = false, diagnosticoTexto = informe)
+                Toast.makeText(this, "Volcado generado (${informe.length} caracteres).", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun copiarVolcadoDiagnostico() {
+        val informe = uiState.diagnosticoTexto ?: return
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Semaforo-Diagnostico", informe))
+        Toast.makeText(this, "Diagnóstico copiado.", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun exportarDiagnosticoTxt(destino: Uri) {
+        val informe = uiState.diagnosticoTexto ?: return
+        executor.execute {
+            val correcto = runCatching {
+                contentResolver.openOutputStream(destino)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(informe) }
+                    ?: error("No se pudo abrir el destino")
+            }.isSuccess
+            runOnUiThread {
+                Toast.makeText(this, if (correcto) "Diagnóstico TXT guardado." else "No se pudo guardar el diagnóstico.", Toast.LENGTH_LONG).show()
+            }
         }
     }
 

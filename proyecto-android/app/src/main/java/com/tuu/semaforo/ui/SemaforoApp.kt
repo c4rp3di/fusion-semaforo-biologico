@@ -82,7 +82,9 @@ data class SemaforoUiState(
     val confirmacionesPendientes: List<String> = emptyList(),
     val onboardingCompletado: Boolean = false,
     val chatMensajes: List<String> = emptyList(),
-    val chatSugerencias: List<String> = emptyList()
+    val chatSugerencias: List<String> = emptyList(),
+    val diagnosticoTexto: String? = null,
+    val diagnosticoGenerando: Boolean = false
 )
 
 @Composable
@@ -99,7 +101,10 @@ fun SemaforoApp(
     onGuardarOnboarding: (String?, Int?, String, Map<String, String>) -> Unit,
     onEnviarChat: (String) -> Unit,
     onExportarPdf: () -> Unit,
-    onNumeroEmergenciasChange: (String) -> Unit
+    onNumeroEmergenciasChange: (String) -> Unit,
+    onGenerarDiagnostico: () -> Unit,
+    onCopiarDiagnostico: () -> Unit,
+    onExportarDiagnostico: () -> Unit
 ) {
     var seccion by rememberSaveable { mutableStateOf(SeccionUi.PANEL) }
     var mostrarAcuse by remember { mutableStateOf(false) }
@@ -145,7 +150,8 @@ fun SemaforoApp(
                     SeccionUi.AJUSTES -> AjustesScreen(
                         state, Modifier.fillMaxSize(), onMonitorizacionChange,
                         onInstalarModelo, onAbrirEmergencias, onAbrirPrivacidad,
-                        onNumeroEmergenciasChange
+                        onNumeroEmergenciasChange,
+                        onGenerarDiagnostico, onCopiarDiagnostico, onExportarDiagnostico
                     )
                 }
             }
@@ -557,7 +563,10 @@ private fun AjustesScreen(
     onInstalarModelo: () -> Unit,
     onEmergencias: () -> Unit,
     onPrivacidad: () -> Unit,
-    onNumeroEmergenciasChange: (String) -> Unit
+    onNumeroEmergenciasChange: (String) -> Unit,
+    onGenerarDiagnostico: () -> Unit,
+    onCopiarDiagnostico: () -> Unit,
+    onExportarDiagnostico: () -> Unit
 ) {
     LazyColumn(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text("Ajustes", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
@@ -597,6 +606,25 @@ private fun AjustesScreen(
             }
         }
         item { OutlinedButton(onClick = onPrivacidad, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Privacidad y datos locales") } }
+        item {
+            Card {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Diagnóstico técnico", fontWeight = FontWeight.Bold)
+                    Text("Genera un informe completo del estado actual, incluso si no has ejecutado una prueba. No incluye datos clínicos ni historial.")
+                    Button(onClick = onGenerarDiagnostico, enabled = !state.diagnosticoGenerando,
+                        modifier = Modifier.fillMaxWidth()) {
+                        Text(if (state.diagnosticoGenerando) "Generando informe…" else "Generar volcado de diagnóstico completo")
+                    }
+                    state.diagnosticoTexto?.let {
+                        Text("Informe listo · ${it.length} caracteres", style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onCopiarDiagnostico, modifier = Modifier.weight(1f)) { Text("Copiar") }
+                            OutlinedButton(onClick = onExportarDiagnostico, modifier = Modifier.weight(1f)) { Text("Guardar TXT") }
+                        }
+                    }
+                }
+            }
+        }
         item { Text("Modo ampliado: desactivado por defecto.", style = MaterialTheme.typography.bodySmall) }
         item { Spacer(Modifier.height(80.dp)) }
     }

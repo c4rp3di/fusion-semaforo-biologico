@@ -68,3 +68,6 @@ target_link_libraries(engine_jni PRIVATE
 
 # Enlazado estatico de la libreria C++ (el APK no debe depender de STL externa)
 target_compile_options(engine_jni PRIVATE -static-libstdc++)
+if(GGML_VULKAN)
+    target_compile_definitions(engine_jni PRIVATE SEMAFORO_VULKAN_COMPILED=1)
+endif()

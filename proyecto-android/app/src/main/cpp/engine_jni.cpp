@@ -7,6 +7,12 @@
 #include <vector>
 #include <thread>
 #include <cstring>
+#include <mutex>
+#include <chrono>
+#include <sstream>
+#include <algorithm>
+#include <cctype>
+#include "ggml-backend.h"
 
 #include "llama.h"
 
@@ -17,9 +23,35 @@
 static llama_model   * g_model = nullptr;
 static llama_context * g_ctx   = nullptr;
 static llama_sampler * g_smp   = nullptr;
+static std::mutex g_mutex;
+static bool g_backend_initialized = false;
+static bool g_last_load_succeeded = false;
+static int g_last_model_layers = 0;
+static int g_last_context_size = 0;
+static int g_gpu_layers_requested = 99;
+static int g_last_prompt_tokens = 0;
+static int g_last_generated_tokens = 0;
+static int g_last_max_tokens = 0;
+static int g_last_context_tokens = 0;
+static double g_last_generation_ms = 0.0;
+static double g_last_tokens_per_second = 0.0;
+static std::string g_last_finish_reason = "NOT_RUN";
+static std::string g_last_error = "NONE";
+static std::string json_escape(const std::string & value) {
+    std::string out;
+    for (char c : value) {
+        if (c == '"' || c == '\\') { out.push_back('\\'); out.push_back(c); }
+        else if (c == '\n') out += "\\n";
+        else if (c == '\r') out += "\\r";
+        else if (c == '\t') out += "\\t";
+        else if (static_cast<unsigned char>(c) >= 0x20) out.push_back(c);
+    }
+    return out;
+}
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_tuu_semaforo_NativeIA_initEngine(JNIEnv * env, jobject, jstring model_path) {
+    std::lock_guard<std::mutex> guard(g_mutex);
     if (g_ctx != nullptr) {
         return JNI_TRUE;  // ya inicializado
     }
@@ -30,6 +62,9 @@ Java_com_tuu_semaforo_NativeIA_initEngine(JNIEnv * env, jobject, jstring model_p
     }
 
     llama_backend_init();
+    g_backend_initialized = true;
+    g_last_error = "NONE";
+    g_last_load_succeeded = false;
 
     // Modelo: 100% de capas a la GPU (Vulkan). Carga perezosa por mmap
     // (el SO pagina desde el almacen) y SIN mlock (no provocar OOM killer).
@@ -43,6 +78,8 @@ Java_com_tuu_semaforo_NativeIA_initEngine(JNIEnv * env, jobject, jstring model_p
     env->ReleaseStringUTFChars(model_path, path);
     if (g_model == nullptr) {
         LOGE("Fallo al cargar el modelo");
+        g_last_error = "MODEL_LOAD_FAILED";
+        g_backend_initialized = false;
         llama_backend_free();
         return JNI_FALSE;
     }
@@ -61,7 +98,9 @@ Java_com_tuu_semaforo_NativeIA_initEngine(JNIEnv * env, jobject, jstring model_p
     g_ctx = llama_init_from_model(g_model, cparams);
     if (g_ctx == nullptr) {
         LOGE("Fallo al crear el contexto");
+        g_last_error = "CONTEXT_INIT_FAILED";
         llama_model_free(g_model); g_model = nullptr;
+        g_backend_initialized = false;
         llama_backend_free();
         return JNI_FALSE;
     }
@@ -71,18 +110,32 @@ Java_com_tuu_semaforo_NativeIA_initEngine(JNIEnv * env, jobject, jstring model_p
     g_smp = llama_sampler_chain_init(sparams);
     llama_sampler_chain_add(g_smp, llama_sampler_init_greedy());
 
-    LOGI("Motor listo (Vulkan, ctx=2048, hilos=%d)", cparams.n_threads);
+    g_last_load_succeeded = true;
+    g_last_model_layers = llama_model_n_layer(g_model);
+    g_last_context_size = static_cast<int>(llama_n_ctx(g_ctx));
+    g_last_error = "NONE";
+    LOGI("Motor listo (Vulkan solicitado, ctx=2048, hilos=%d)", cparams.n_threads);
     return JNI_TRUE;
 }
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_tuu_semaforo_NativeIA_generate(JNIEnv * env, jobject, jstring prompt, jint max_tokens) {
+    std::lock_guard<std::mutex> guard(g_mutex);
+    const auto generation_start = std::chrono::steady_clock::now();
+    g_last_prompt_tokens = 0; g_last_generated_tokens = 0; g_last_max_tokens = max_tokens;
+    g_last_context_tokens = g_ctx ? static_cast<int>(llama_n_ctx(g_ctx)) : g_last_context_size;
+    g_last_generation_ms = 0.0; g_last_tokens_per_second = 0.0;
+    g_last_finish_reason = "NOT_RUN";
     if (g_ctx == nullptr || g_model == nullptr || g_smp == nullptr) {
+        g_last_finish_reason = "ENGINE_NOT_INITIALIZED";
+        g_last_error = "ENGINE_NOT_INITIALIZED";
         return env->NewStringUTF("");
     }
 
     const char * text = env->GetStringUTFChars(prompt, nullptr);
     if (text == nullptr) {
+        g_last_finish_reason = "PROMPT_ACCESS_FAILED";
+        g_last_error = "PROMPT_ACCESS_FAILED";
         return env->NewStringUTF("");
     }
 
@@ -106,7 +159,10 @@ Java_com_tuu_semaforo_NativeIA_generate(JNIEnv * env, jobject, jstring prompt, j
     // text se libera AL FINAL: la segunda tokenizacion lo necesita
     env->ReleaseStringUTFChars(prompt, text);
     LOGI("generate: n_prompt=%d max_tokens=%d", n_prompt, max_tokens);
+    g_last_prompt_tokens = n_prompt; g_last_max_tokens = max_tokens;
     if (n_prompt <= 0) {
+        g_last_finish_reason = "TOKENIZATION_ERROR";
+        g_last_error = "TOKENIZATION_ERROR";
         LOGE("generate: tokenizacion vacia");
         return env->NewStringUTF("");
     }
@@ -116,6 +172,8 @@ Java_com_tuu_semaforo_NativeIA_generate(JNIEnv * env, jobject, jstring prompt, j
     // Guard: prompt + generacion no puede pasarse de n_ctx
     const int n_ctx = static_cast<int>(llama_n_ctx(g_ctx));
     if (n_prompt >= n_ctx - 1) {
+        g_last_finish_reason = "CONTEXT_LIMIT";
+        g_last_error = "CONTEXT_LIMIT";
         LOGE("generate: prompt %d no cabe en n_ctx %d", n_prompt, n_ctx);
         return env->NewStringUTF("");
     }
@@ -129,6 +187,9 @@ Java_com_tuu_semaforo_NativeIA_generate(JNIEnv * env, jobject, jstring prompt, j
 
     std::string out;
     out.reserve(1024);
+    g_last_context_tokens = n_ctx;
+    g_last_error = "NONE";
+    bool ended_by_eog = false, decode_failed = false, piece_failed = false;
     char piece[256];
     llama_token tok = 0;
 
@@ -139,6 +200,7 @@ Java_com_tuu_semaforo_NativeIA_generate(JNIEnv * env, jobject, jstring prompt, j
             : llama_decode(g_ctx, llama_batch_get_one(&tok, 1));
         if (rc != 0) {
             LOGE("llama_decode devolvio %d en el paso %d", rc, i);
+            decode_failed = true; g_last_error = "DECODE_FAILED";
             break;
         }
         tok = llama_sampler_sample(g_smp, g_ctx, -1);
@@ -148,6 +210,7 @@ Java_com_tuu_semaforo_NativeIA_generate(JNIEnv * env, jobject, jstring prompt, j
         }
         if (llama_vocab_is_eog(vocab, tok)) {
             LOGI("generate: EOG en el paso %d, out_len=%zu", i, out.size());
+            ended_by_eog = true;
             break;
         }
         const int n = llama_token_to_piece(vocab, tok, piece,
@@ -155,18 +218,97 @@ Java_com_tuu_semaforo_NativeIA_generate(JNIEnv * env, jobject, jstring prompt, j
                                            0, true);
         if (n <= 0) {
             LOGE("generate: token_to_piece=0 en el paso %d (tok=%d)", i, tok);
+            piece_failed = true; g_last_error = "TOKEN_TO_PIECE_FAILED";
             break;
         }
         out.append(piece, static_cast<size_t>(n));
+        g_last_generated_tokens++;
     }
-    LOGI("generate: fin out_len=%zu", out.size());
+    const auto generation_end = std::chrono::steady_clock::now();
+    g_last_generation_ms = std::chrono::duration<double, std::milli>(generation_end - generation_start).count();
+    g_last_tokens_per_second = g_last_generation_ms > 0.0 ? (1000.0 * g_last_generated_tokens / g_last_generation_ms) : 0.0;
+    g_last_finish_reason = decode_failed ? "DECODE_ERROR" : (piece_failed ? "TOKEN_TO_PIECE_ERROR" : (ended_by_eog ? "EOG" : "MAX_TOKENS"));
+    LOGI("generate: fin reason=%s tokens=%d ms=%.1f tps=%.2f out_len=%zu",
+         g_last_finish_reason.c_str(), g_last_generated_tokens, g_last_generation_ms,
+         g_last_tokens_per_second, out.size());
     return env->NewStringUTF(out.c_str());
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_tuu_semaforo_NativeIA_freeEngine(JNIEnv *, jobject) {
+    std::lock_guard<std::mutex> guard(g_mutex);
     if (g_smp)   { llama_sampler_free(g_smp); g_smp = nullptr; }
     if (g_ctx)   { llama_free(g_ctx);         g_ctx = nullptr; }
     if (g_model) { llama_model_free(g_model); g_model = nullptr; }
     llama_backend_free();
+    g_backend_initialized = false;
+}
+
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_tuu_semaforo_NativeIA_nativeDiagnostics(JNIEnv * env, jobject) {
+    std::lock_guard<std::mutex> guard(g_mutex);
+    bool vulkan_available = false;
+    std::vector<std::string> devices;
+    const size_t count = ggml_backend_dev_count();
+    for (size_t i = 0; i < count; ++i) {
+        ggml_backend_dev_t dev = ggml_backend_dev_get(i);
+        if (!dev) continue;
+        const char * name = ggml_backend_dev_name(dev);
+        const char * desc = ggml_backend_dev_description(dev);
+        std::string item = name ? name : "unknown";
+        if (desc && *desc) item += ": " + std::string(desc);
+        devices.push_back(item);
+        std::string lower = item;
+        std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (lower.find("vulkan") != std::string::npos) vulkan_available = true;
+    }
+    for (size_t i = 0; i < ggml_backend_reg_count(); ++i) {
+        ggml_backend_reg_t reg = ggml_backend_reg_get(i);
+        const char * name = reg ? ggml_backend_reg_name(reg) : nullptr;
+        if (!name) continue;
+        std::string lower(name);
+        std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (lower.find("vulkan") != std::string::npos) vulkan_available = true;
+    }
+    std::ostringstream device_json;
+    device_json << "[";
+    for (size_t i = 0; i < devices.size(); ++i) {
+        if (i) device_json << ",";
+        device_json << "\"" << json_escape(devices[i]) << "\"";
+    }
+    device_json << "]";
+    const int layers = g_model ? llama_model_n_layer(g_model) : g_last_model_layers;
+    const int context = g_ctx ? static_cast<int>(llama_n_ctx(g_ctx)) : g_last_context_size;
+    std::ostringstream out;
+    out << "{"
+        << "\"available\":true,"
+        << "\"engine_initialized\":" << (g_ctx && g_model && g_smp ? "true" : "false") << ","
+        << "\"last_model_load_succeeded\":" << (g_last_load_succeeded ? "true" : "false") << ","
+        << "\"backend_initialized\":" << (g_backend_initialized ? "true" : "false") << ","
+        << "\"backend_requested\":\"Vulkan\","
+#ifdef SEMAFORO_VULKAN_COMPILED
+        << "\"vulkan_compiled\":true,"
+#else
+        << "\"vulkan_compiled\":false,"
+#endif
+        << "\"vulkan_available\":" << (vulkan_available ? "true" : "false") << ","
+        << "\"vulkan_check_status\":\"" << (g_backend_initialized ? (vulkan_available ? "CHECKED_AVAILABLE" : "CHECKED_NOT_DETECTED") : "NOT_CHECKED_BACKEND_IDLE") << "\","
+        << "\"backend_devices\":" << device_json.str() << ","
+        << "\"gpu_layers_requested\":" << g_gpu_layers_requested << ","
+        << "\"model_layers_total\":" << layers << ","
+        << "\"gpu_layers_confirmed\":\"NOT_EXPOSED_BY_LLAMA_PUBLIC_API\","
+        << "\"context_size\":" << context << ","
+        << "\"last_generation\":{"
+            << "\"finish_reason\":\"" << json_escape(g_last_finish_reason) << "\","
+            << "\"last_error\":\"" << json_escape(g_last_error) << "\","
+            << "\"prompt_tokens\":" << g_last_prompt_tokens << ","
+            << "\"generated_tokens\":" << g_last_generated_tokens << ","
+            << "\"max_tokens\":" << g_last_max_tokens << ","
+            << "\"context_tokens\":" << g_last_context_tokens << ","
+            << "\"generation_ms\":" << g_last_generation_ms << ","
+            << "\"tokens_per_second\":" << g_last_tokens_per_second
+        << "}"
+    << "}";
+    return env->NewStringUTF(out.str().c_str());
 }

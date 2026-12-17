@@ -85,7 +85,7 @@ class AjustesActivity : Activity() {
         cont.addView(btnProbarVerde)
 
         val btnDiag = Button(this)
-        btnDiag.text = "Copiar diagnóstico (debug)"
+        btnDiag.text = "Copiar última prueba MedPsy (debug)"
         btnDiag.setOnClickListener {
             if (diagnostico.isEmpty()) {
                 Toast.makeText(this, "Sin diagnóstico aún: ejecuta una prueba", Toast.LENGTH_SHORT).show()

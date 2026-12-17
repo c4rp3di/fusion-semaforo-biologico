@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import java.io.File
 import java.security.MessageDigest
+import com.tuu.semaforo.DiagnosticEventLog
 
 /**
  * Bloque 4.2 B1: instalacion del GGUF de MedPsy por SAF (sin permiso
@@ -21,6 +22,10 @@ object ModelInstaller {
     fun rutaModelo(context: Context): String = File(context.filesDir, DESTINO).absolutePath
 
     fun modeloInstalado(context: Context): Boolean = File(context.filesDir, DESTINO).exists()
+    private fun metadata(context: Context) =
+        context.getSharedPreferences("semaforo_diagnostic_metadata", Context.MODE_PRIVATE)
+    fun sha256Verificado(context: Context): String? = metadata(context).getString("model_sha256", null)
+    fun verificadoEnMs(context: Context): Long = metadata(context).getLong("model_verified_at_ms", 0L)
 
     fun instalar(context: Context, uri: Uri, sha256Esperado: String, progreso: (Int) -> Unit): Resultado {
         val tmp = File(context.filesDir, DESTINO + ".part")
@@ -69,10 +74,14 @@ object ModelInstaller {
                 tmp.delete()
                 return Resultado(false, "No se pudo finalizar la instalación", hex)
             }
+            metadata(context).edit().putString("model_sha256", hex)
+                .putLong("model_verified_at_ms", System.currentTimeMillis()).apply()
+            DiagnosticEventLog.record("INFO", "model", "install_verified", "sha256_ok")
             progreso(100)
             Resultado(true, "Modelo instalado y verificado", hex)
         } catch (e: Exception) {
             tmp.delete()
+            DiagnosticEventLog.record("ERROR", "model", "install_failed", e.javaClass.simpleName)
             Resultado(false, "Instalación cancelada: " + (e.message ?: "error"), null)
         }
     }

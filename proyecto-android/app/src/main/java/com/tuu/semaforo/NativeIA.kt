@@ -3,9 +3,27 @@ package com.tuu.semaforo
 // BUNKER: puente unico hacia el motor local (llama.cpp + Vulkan) y el DSP
 // de percepcion. Sin permisos de red, sin persistencia de datos crudos.
 object NativeIA {
+    @Volatile private var libraryLoaded = false
+    @Volatile private var libraryError: String? = null
     init {
-        System.loadLibrary("engine_jni")
+        try {
+            System.loadLibrary("engine_jni")
+            libraryLoaded = true
+            DiagnosticEventLog.record("INFO", "native", "library_loaded")
+        } catch (t: Throwable) {
+            libraryError = t.javaClass.simpleName
+            DiagnosticEventLog.record("ERROR", "native", "library_load_failed", libraryError ?: "unknown")
+        }
     }
+    fun bibliotecaCargada(): Boolean = libraryLoaded
+    fun diagnosticoNativo(): String {
+        if (!libraryLoaded) return """{"available":false,"error":"${libraryError ?: "UNAVAILABLE"}"}"""
+        return try { nativeDiagnostics() } catch (t: Throwable) {
+            DiagnosticEventLog.record("ERROR", "native", "diagnostic_snapshot_failed", t.javaClass.simpleName)
+            """{"available":false,"error":"NATIVE_DIAGNOSTICS_FAILED"}"""
+        }
+    }
+    private external fun nativeDiagnostics(): String
 
     // Bloque 2: motor de IA local
     external fun initEngine(modelPath: String): Boolean

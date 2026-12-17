@@ -1,6 +1,7 @@
 package com.tuu.semaforo.medpsy
 
 import com.tuu.semaforo.NativeIA
+import com.tuu.semaforo.DiagnosticEventLog
 import com.tuu.semaforo.triaje.ResultadoTriaje
 import java.io.File
 
@@ -81,6 +82,7 @@ class MedPsyExplainer {
             cargaMs: Long = 0,
             inferenciaMs: Long = 0
         ): Explicacion {
+            DiagnosticEventLog.record("WARN", "medpsy", "fallback", motivo ?: "unspecified")
             val sb = StringBuilder(TextosFijos.texto(r.nivelAlerta))
             if (r.scoresIndeterminados.isNotEmpty() || r.variablesFaltantes.isNotEmpty()) {
                 sb.append(" Valoración parcial: faltan ")
@@ -108,7 +110,11 @@ class MedPsyExplainer {
             val inicioCarga = System.nanoTime()
             val inicializado = NativeIA.initEngine(ruta)
             cargaMs = (System.nanoTime() - inicioCarga) / 1_000_000L
-            if (!inicializado) return fallback(r, "init_fallo", cargaMs = cargaMs)
+            if (!inicializado) {
+                DiagnosticEventLog.record("ERROR", "medpsy", "engine_init_failed", "init_false", cargaMs)
+                return fallback(r, "init_fallo", cargaMs = cargaMs)
+            }
+            DiagnosticEventLog.record("INFO", "medpsy", "model_load", "ok", cargaMs)
 
             val inicioInferencia = System.nanoTime()
             val salida = try {
@@ -117,6 +123,7 @@ class MedPsyExplainer {
                 inferenciaMs = (System.nanoTime() - inicioInferencia) / 1_000_000L
                 try { NativeIA.freeEngine() } catch (_: Exception) { }
             }
+            DiagnosticEventLog.record("INFO", "medpsy", "inference", "finished", inferenciaMs)
             if (salida.isNullOrBlank())
                 return fallback(r, "salida_vacia", salida, cargaMs, inferenciaMs)
 
@@ -129,13 +136,15 @@ class MedPsyExplainer {
 
             val v = parsearYValidar(salida, r.nivelAlerta, datosClave)
             if (v.valido && v.explicacion != null) {
+                DiagnosticEventLog.record("INFO", "medpsy", "generation_validated", "ok", inferenciaMs)
                 Explicacion("MEDPSY", v.explicacion, v.recomendaciones, v.preguntasSugeridas,
                     salidaCruda = salida, cargaMs = cargaMs, inferenciaMs = inferenciaMs)
             } else {
                 fallback(r, v.motivo, salida, cargaMs, inferenciaMs)
             }
         } catch (e: Exception) {
-            fallback(r, "excepcion:" + (e.message ?: e.javaClass.simpleName),
+            DiagnosticEventLog.record("ERROR", "medpsy", "explanation_exception", e.javaClass.simpleName)
+            fallback(r, "excepcion:" + e.javaClass.simpleName,
                 cargaMs = cargaMs, inferenciaMs = inferenciaMs)
         }
     }
