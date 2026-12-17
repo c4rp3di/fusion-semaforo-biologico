@@ -242,3 +242,13 @@
 - Próximo cambio: usar la plantilla ChatML detectada desde los metadatos GGUF mediante API llama.cpp y añadir el bloque vacío/cerrado `<think>\n\n</think>\n\n`, equivalente a `enable_thinking=false` en la plantilla Qwen3; conservar `n_predict=256` y el validador estricto. Añadir extracción únicamente después de un `</think>` completo, rechazando bloques abiertos.
 - Se añade captura de los mensajes de carga de llama.cpp para informar las capas realmente descargadas y la presencia de buffer Vulkan, además de conservar el estado del backend al inicio de la última generación. No se etiquetará CPU/GPU sin evidencia del log.
 - Estado de este cambio: preparado para Run #120; todavía no compilado ni probado en dispositivo.
+
+
+## Run #120 — plantilla Qwen3 y diagnóstico Vulkan (17-12-2026)
+
+- Run #120 (ID `50141019607`), commit `4823643c4d3da6747d8b861481af5cf9d1af399c`: SUCCESS.
+- Pasaron los pasos de compilación nativa/Kotlin, APK debug, suite completa de tests, gates zero-network pre-build y post-build, marcado y publicación del artefacto.
+- Artefacto Actions: `semaforo-debug-4823643c4d3da6747d8b861481af5cf9d1af399c`, 35.226.679 bytes; digest publicado por GitHub `sha256:f2f8eb5bc6b9e866150d3e87d79691c4f244607f075d2a29b582289cb4f041cf`.
+- El cambio aplica la plantilla de chat GGUF/Qwen3 con prefijo de no-thinking, mantiene el validador estricto y añade instrumentación de offload/backend durante generación. CI verde no demuestra todavía respuesta válida de MedPsy ni offload Vulkan efectivo.
+- Primer intento de ApkRunner: el enlace directo al artefacto privado de Actions devolvió HTTP 401. El APK se descargó mediante GitHub y se extrajo, pero el instalador remoto exigía una subida desde un shell local. Se detuvo el dispositivo sin consumir más tiempo.
+- Próximo paso: publicación temporal y explícita del APK como asset de GitHub Release, solo para el commit marcado `[apkrunner-public]`; instalar y ejecutar la batería funcional en ApkRunner. Retirar el release temporal después de la prueba. No equivale a validación en Xiaomi.
