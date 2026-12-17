@@ -50,6 +50,8 @@ class MainActivity : ComponentActivity() {
         when (accion) {
             "voz" -> startActivity(Intent(this, VoiceAnalysisActivity::class.java))
             "escanear" -> startActivity(Intent(this, ImportadorOCRActivity::class.java))
+
+            "vision" -> startActivity(Intent(this, VisionScannerActivity::class.java))
             "monitor" -> activarMonitorizacion()
         }
     }
@@ -63,6 +65,7 @@ class MainActivity : ComponentActivity() {
                 SemaforoApp(
                     state = uiState,
                     onEscanear = { ejecutarConPermiso("escanear", arrayOf(Manifest.permission.CAMERA)) },
+                    onAnalizarImagen = { ejecutarConPermiso("vision", arrayOf(Manifest.permission.CAMERA)) },
                     onAnalizarVoz = { ejecutarConPermiso("voz", arrayOf(Manifest.permission.RECORD_AUDIO)) },
                     onIntroducirMedidas = { startActivity(Intent(this, ManualMedidasActivity::class.java)) },
                     onMonitorizacionChange = { activar ->
@@ -127,6 +130,8 @@ class MainActivity : ComponentActivity() {
             when (accion) {
                 "voz" -> startActivity(Intent(this, VoiceAnalysisActivity::class.java))
                 "escanear" -> startActivity(Intent(this, ImportadorOCRActivity::class.java))
+
+                "vision" -> startActivity(Intent(this, VisionScannerActivity::class.java))
                 "monitor" -> activarMonitorizacion()
             }
         } else {

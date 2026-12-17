@@ -101,13 +101,13 @@ class VisionScannerActivity : ComponentActivity() {
         ui.addView(filaControles)
 
         val capturar = Button(this)
-        capturar.text = "Capturar y analizar"
+        capturar.text = "Registrar observación visual"
         capturar.setOnClickListener { capturarFoto() }
         ui.addView(capturar)
 
         resultado = TextView(this)
         resultado.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        resultado.text = "Zona: piel"
+        resultado.text = "Zona: piel. Encuadra la zona con buena luz y enfoque. Esta versión solo registra la captura y su calidad técnica; no diagnostica."
         ui.addView(resultado)
 
         setContentView(ui)
@@ -180,11 +180,24 @@ class VisionScannerActivity : ComponentActivity() {
 
     private fun procesar(bmp: Bitmap) {
         Thread {
-            val json = OjoClinicoModel.analizar(bmp, zona)
-            // El JSON se persiste cifrado; nunca se vuelca a Logcat.
-            bmp.recycle() // privacidad visual: la imagen muere aqui
-            BuzonCentral.insertar(applicationContext, json)
-            hiloPrincipal.post { resultado.text = json }
+            val json = try {
+                OjoClinicoModel.analizar(applicationContext, bmp, zona)
+            } catch (_: Exception) {
+                """{"error":"analisis_fallido"}"""
+            } finally {
+                // La imagen nunca se conserva. También se libera si falla el análisis.
+                if (!bmp.isRecycled) bmp.recycle()
+            }
+            val datos = try { org.json.JSONObject(json) } catch (_: Exception) { org.json.JSONObject().put("error", "resultado_invalido") }
+            val hayError = datos.has("error")
+            val guardado = !hayError && BuzonCentral.insertar(applicationContext, json)
+            hiloPrincipal.post {
+                resultado.text = when {
+                    hayError -> "No se pudo procesar la captura. No se ha guardado ningún resultado."
+                    guardado -> "Observación visual registrada de forma cifrada. No se ha emitido ningún diagnóstico ni se ha modificado el semáforo."
+                    else -> "No se pudo guardar la observación. La fotografía se ha descartado."
+                }
+            }
         }.start()
     }
 

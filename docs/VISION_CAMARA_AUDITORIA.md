@@ -143,3 +143,18 @@ La IA explicativa no inventa observaciones ni cambia el nivel. Los datos visuale
 ## Estado
 
 Auditoría estática completada. No se modificó código de ejecución, no se inició compilación y no se afirma que la cámara se haya probado en dispositivo. Siguiente paso: implementar V1 en un cambio pequeño y probado, manteniendo el OCR actual intacto.
+
+
+## Addendum — V1a conectada (17-12-2026)
+
+Se implementó una primera ruta observacional segura:
+
+- Acción Compose explícita desde Panel, independiente del FAB OCR.
+- Permiso CAMERA bajo demanda y apertura de `VisionScannerActivity`.
+- El clasificador histórico se desactiva: no se carga TFLite ni se emiten clases clínicas, scores de malignidad o probabilidades.
+- Se registra un evento JSON separado con procedencia CAMARA, zona y metadatos de tiempo; no se transforma en `Medida`.
+- Se estima calidad de imagen con la heurística existente, pero se marca expresamente como no calibrada. No se usa para aceptar/rechazar una imagen ni para inferir normalidad.
+- El Bitmap se libera en `finally`; se persiste únicamente el evento observacional cifrado, nunca la fotografía.
+- La interfaz aclara que no hay diagnóstico ni cambio de semáforo.
+
+**Pendiente:** calibrar calidad con capturas reales; diseñar extensión versionada de procedencia/observación; seguimiento fotográfico; modelos específicos con validación externa y revisión clínica. No se ha validado en dispositivo ni clínicamente.

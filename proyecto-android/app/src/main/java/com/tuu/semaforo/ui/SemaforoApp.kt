@@ -91,6 +91,7 @@ data class SemaforoUiState(
 fun SemaforoApp(
     state: SemaforoUiState,
     onEscanear: () -> Unit,
+    onAnalizarImagen: () -> Unit,
     onAnalizarVoz: () -> Unit,
     onIntroducirMedidas: () -> Unit,
     onMonitorizacionChange: (Boolean) -> Unit,
@@ -144,7 +145,7 @@ fun SemaforoApp(
                 if (!state.onboardingCompletado) {
                     OnboardingScreen(Modifier.fillMaxSize(), onGuardarOnboarding)
                 } else when (seccion) {
-                    SeccionUi.PANEL -> PanelScreen(state, Modifier.fillMaxSize(), onAnalizarVoz, onIntroducirMedidas, onAbrirEmergencias)
+                    SeccionUi.PANEL -> PanelScreen(state, Modifier.fillMaxSize(), onAnalizarVoz, onAnalizarImagen, onIntroducirMedidas, onAbrirEmergencias)
                     SeccionUi.HISTORIAL -> HistorialScreen(state, Modifier.fillMaxSize(), onExportarPdf, onAbrirEmergencias)
                     SeccionUi.CHAT -> ChatScreen(state, Modifier.fillMaxSize(), onEnviarChat)
                     SeccionUi.AJUSTES -> AjustesScreen(
@@ -181,6 +182,7 @@ private fun PanelScreen(
     state: SemaforoUiState,
     modifier: Modifier,
     onAnalizarVoz: () -> Unit,
+    onAnalizarImagen: () -> Unit,
     onIntroducirMedidas: () -> Unit,
     onEmergencias: () -> Unit
 ) {
@@ -197,7 +199,7 @@ private fun PanelScreen(
         item { TarjetaNivel(state) }
         item { CoberturaCard(state) }
         if (state.confirmacionesPendientes.isNotEmpty()) item { ConfirmacionesCard(state.confirmacionesPendientes) }
-        item { AccionesCard(onAnalizarVoz, onIntroducirMedidas) }
+        item { AccionesCard(onAnalizarVoz, onAnalizarImagen, onIntroducirMedidas) }
         item { RecomendacionCard(state.recomendacion) }
         item { TimelineCard(state.eventos.take(4)) }
         item { TendenciasCard(state.tendencias, state.diasConDatos) }
@@ -305,17 +307,20 @@ private fun ConfirmacionesCard(pendientes: List<String>) {
 }
 
 @Composable
-private fun AccionesCard(onAnalizarVoz: () -> Unit, onIntroducirMedidas: () -> Unit) {
+private fun AccionesCard(onAnalizarVoz: () -> Unit, onAnalizarImagen: () -> Unit, onIntroducirMedidas: () -> Unit) {
     Card {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Añadir información", fontWeight = FontWeight.Bold)
             Button(onClick = onAnalizarVoz, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Text("Analizar mi voz · 10 segundos")
             }
+            OutlinedButton(onClick = onAnalizarImagen, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                Text("Observar piel, uñas, ojos o boca")
+            }
             OutlinedButton(onClick = onIntroducirMedidas, modifier = Modifier.fillMaxWidth().height(50.dp)) {
                 Text("Introducir constantes y síntomas")
             }
-            Text("Las capturas solo se inician cuando tú las solicitas.", style = MaterialTheme.typography.bodySmall)
+            Text("La cámara se activa solo al solicitarla. La fotografía se analiza en memoria y se descarta; esta versión no emite diagnósticos.", style = MaterialTheme.typography.bodySmall)
         }
     }
 }

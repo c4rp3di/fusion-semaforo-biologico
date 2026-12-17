@@ -130,3 +130,12 @@
 - Informe completo: `docs/VISION_CAMARA_AUDITORIA.md`.
 - Decisión: no activar ni ampliar el clasificador actual. Próxima fase V1: conectar una entrada de cámara separada del OCR, captura bajo demanda, guía por zona, control de calidad y abstención explícita; conservar el OCR actual intacto. Después, contrato visual versionado y seguimiento descriptivo de piel/uñas/ojos/boca/heridas.
 - Esta auditoría es estática; no se modificó código ejecutable ni se lanzó CI. No equivale a prueba en el Xiaomi ni validación clínica.
+
+
+## Visión V1a — flujo observacional conectado (17-12-2026)
+
+- Se conectó una acción explícita «Observar piel, uñas, ojos o boca» desde Panel a `VisionScannerActivity`, separada del FAB OCR y con permiso CAMERA bajo demanda.
+- Se desactivó la clasificación TFLite no validada: el modelo no está en assets y sus etiquetas/confianza no justifican un campo `riesgo_maligno`. No se emiten hallazgos clínicos ni probabilidades.
+- La captura genera un evento observacional separado (`procedencia=CAMARA`, timestamp, reloj monotónico, bootCount opcional, zona y calidad heurística marcada como no calibrada). No se convierte en `Medida` ni entra en Safety Gate/scores.
+- Se garantiza liberación del Bitmap en `finally`; se guarda solo el JSON observacional cifrado en BuzonCentral, nunca la fotografía. La UI informa que no hay diagnóstico ni cambio de semáforo.
+- Esta entrega es infraestructura de captura/registro V1a, no un analizador de piel/uñas/ojos ni un gate de calidad validado. La calibración de calidad y el contrato clínico versionado quedan pendientes.
