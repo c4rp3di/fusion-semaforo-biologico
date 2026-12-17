@@ -1,0 +1,137 @@
+package com.tuu.semaforo
+
+import android.content.Context
+import android.os.SystemClock
+import android.provider.Settings
+import com.tuu.semaforo.triaje.EvaluadorTriaje130
+import com.tuu.semaforo.triaje.MedidasRepository
+import com.tuu.semaforo.ui.EventoHistorialUi
+import com.tuu.semaforo.ui.NivelUi
+import com.tuu.semaforo.ui.PuntoTendenciaUi
+import com.tuu.semaforo.ui.SemaforoUiState
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Orquesta repositorios y motor determinista; Compose solo recibe un snapshot de presentación. */
+class SemaforoController(context: Context) {
+    private val app = context.applicationContext
+    private val prefs = app.getSharedPreferences("semaforo_local_settings", Context.MODE_PRIVATE)
+
+    fun guardarOnboarding(
+        fechaNacimiento: String?,
+        anioNacimiento: Int?,
+        pais: String,
+        respuestas: Map<String, String>
+    ): Boolean = MedidasRepository.guardarOnboarding(app, fechaNacimiento, anioNacimiento, pais, respuestas)
+
+    fun acusarRojo(): Boolean = EpisodiosRojoRepository.acusar(app)
+
+    fun estadoActual(): SemaforoUiState {
+        val now = System.currentTimeMillis()
+        val elapsed = SystemClock.elapsedRealtime()
+        val boot = try { Settings.Global.getInt(app.contentResolver, Settings.Global.BOOT_COUNT) }
+            catch (_: Exception) { null }
+        val perfil = MedidasRepository.cargarPerfil(app)
+        val medidas = MedidasRepository.cargarMedidas(app, now, elapsed, boot)
+        val evaluacion = EvaluadorTriaje130().evaluar(medidas, now, elapsed, boot)
+        val nivelMotor = evaluacion.triaje.nivelAlerta
+        val reevaluacionValida = evaluacion.sanitizacion.validoHastaMs?.let { it >= now } == true &&
+            evaluacion.sanitizacion.medidasValidas.isNotEmpty()
+        val episodio = EpisodiosRojoRepository.actualizarTrasEvaluacion(
+            app, nivelMotor, reevaluacionValida, evaluacion.triaje.motivoReglaId, now
+        )
+        val nivel = if (episodio.abierto) NivelUi.ROJO else when (nivelMotor) {
+            "VERDE" -> NivelUi.VERDE
+            "AMARILLO" -> NivelUi.AMARILLO
+            "ROJO" -> NivelUi.ROJO
+            "ABSTENCION_MENOR" -> NivelUi.ABSTENCION_MENOR
+            else -> NivelUi.INDETERMINADO
+        }
+        val monitor = prefs.getBoolean("monitorizacion_activa", false)
+        val numero = prefs.getString("numero_emergencias", "112") ?: "112"
+        val pendientes = buildList {
+            if (evaluacion.sanitizacion.requiereConfirmacionEdad) add("Confirma la fecha de nacimiento.")
+            if (evaluacion.sanitizacion.requiereConfirmacionAnticoagulantes) add("Confirma si tomas anticoagulantes.")
+        }
+        val antiguedad = evaluacion.sanitizacion.antiguedadMaxMs?.let(::formatearAntiguedad)
+        val eventos = BuzonCentral.listarEventos(app, limite = 100).map { evento ->
+            val json = runCatching { JSONObject(evento.json) }.getOrNull()
+            val modulo = evento.modulo
+            val fecha = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date(evento.fechaMs))
+            EventoHistorialUi(
+                timestampMs = json?.optLong("timestampMs", evento.fechaMs) ?: evento.fechaMs,
+                fecha = fecha,
+                titulo = tituloEvento(modulo),
+                detalle = detalleEvento(modulo)
+            )
+        }
+        val tendencias = evaluacion.sanitizacion.tendencias.mapNotNull { (clave, valor) ->
+            (valor as? Number)?.let { PuntoTendenciaUi(clave, it.toFloat()) }
+        }
+        return SemaforoUiState(
+            nivel = if (perfil?.onboardingCompleto != true && medidas.isEmpty()) NivelUi.VACIO else nivel,
+            motivo = evaluacion.triaje.motivoReglaId,
+            cobertura = "${evaluacion.triaje.cobertura} · ${evaluacion.sanitizacion.medidasValidas.size} medidas válidas",
+            antiguedad = antiguedad,
+            estadoServicio = if (monitor) "Monitorización local activa" else "Sensores detenidos",
+            numeroEmergencias = numero,
+            recomendacion = recomendacion(nivel),
+            rojoAbierto = episodio.abierto,
+            rojoRecienteHastaMs = episodio.recienteHastaMs,
+            eventos = eventos,
+            tendencias = tendencias,
+            diasConDatos = 0,
+            monitorizacionActiva = monitor,
+            modeloInstalado = false,
+            chatDisponible = false,
+            confirmacionesPendientes = pendientes,
+            onboardingCompletado = perfil?.onboardingCompleto == true
+        )
+    }
+
+    fun guardarNumeroEmergencias(numero: String) {
+        val limpio = numero.filter { it.isDigit() || it == '+' }.take(18)
+        prefs.edit().putString("numero_emergencias", limpio).apply()
+    }
+
+    fun guardarMonitorizacionActiva(activa: Boolean) {
+        prefs.edit().putBoolean("monitorizacion_activa", activa).apply()
+    }
+
+    private fun formatearAntiguedad(ms: Long): String = when {
+        ms < 60_000L -> "menos de 1 min"
+        ms < 3_600_000L -> "hace ${ms / 60_000L} min"
+        ms < 86_400_000L -> "hace ${ms / 3_600_000L} h"
+        else -> "hace ${ms / 86_400_000L} días"
+    }
+
+    private fun recomendacion(nivel: NivelUi): String = when (nivel) {
+        NivelUi.VERDE -> "No se detectaron señales de alerta con los datos disponibles."
+        NivelUi.AMARILLO -> "Hay señales que conviene revisar y seguir según las indicaciones del profesional sanitario."
+        NivelUi.ROJO -> "Se ha activado una señal de alerta. Contacta con el servicio de emergencias configurado."
+        NivelUi.ABSTENCION_MENOR -> "Este sistema no emite un nivel de triaje para menores de 18 años."
+        NivelUi.DESACTUALIZADO -> "Los datos necesitan actualizarse antes de una nueva evaluación."
+        else -> "No hay datos suficientes para establecer un nivel con seguridad."
+    }
+
+    private fun tituloEvento(modulo: String): String = when (modulo) {
+        "onboarding" -> "Perfil inicial"
+        "medidas_lote" -> "Medición manual"
+        "ocr" -> "Lectura OCR confirmada"
+        "voz" -> "Análisis de voz"
+        "voz_nocturna" -> "Análisis acústico local"
+        "vision" -> "Análisis visual local"
+        "episodio_rojo" -> "Episodio ROJO"
+        else -> "Evento local"
+    }
+
+    private fun detalleEvento(modulo: String): String = when (modulo) {
+        "onboarding" -> "Datos iniciales guardados de forma cifrada."
+        "ocr" -> "Lectura confirmada por el usuario."
+        "voz", "voz_nocturna", "vision" -> "Métricas derivadas guardadas localmente."
+        "episodio_rojo" -> "Registro de estado o acuse del episodio."
+        else -> "Evento almacenado en el dispositivo."
+    }
+}

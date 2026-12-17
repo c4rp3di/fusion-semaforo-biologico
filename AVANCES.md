@@ -37,8 +37,20 @@
 - Run #101: success. La captura local, persistencia cifrada, OCR con confirmación y eliminación de logs sensibles compilaron y pasaron los gates configurados.
 - Fase B2 en preparación: MedidasRepository reconstruye la última medida válida por variable desde eventos cifrados; EpisodiosRojoRepository conserva ROJO abierto hasta acuse más reevaluación válida no ROJA (o fallback de 24 h tras acuse), y conserva el chip durante 72 h tras cierre.
 - Se endurecen los resultados DSP: audio/visión insuficientes devuelven error explícito, nunca ceros que parezcan medidas.
+- Run #102: success; compilación, tests, gate de red y publicación completados.
 
 ## Límites de validación
 
 - CI verde verifica compilación, tests configurados y gate de red del APK; no equivale a prueba en dispositivo real ni validación clínica.
 - La revisión clínica profesional de umbrales y reglas sigue pendiente.
+
+
+## Bloque 5 — integración de MainActivity y motor
+
+- MainActivity pasa a Compose y se conecta a SemaforoController.
+- SemaforoController carga el perfil y las medidas cifradas, invoca EvaluadorTriaje130 y construye el estado de presentación sin lógica clínica en Compose.
+- Onboarding persiste fecha/año, país y respuestas trivalentes en un único evento cifrado.
+- El FAB Escanear solicita CAMERA solo al abrir el importador OCR; Analizar voz solicita RECORD_AUDIO solo al abrir la captura de 10 s.
+- La monitorización queda apagada por defecto y solo se inicia desde Ajustes tras consentimiento y permisos de cámara/micrófono/notificaciones. Si se revoca un permiso, se detiene.
+- El episodio ROJO se actualiza tras la evaluación; el acuse no lo cierra por sí solo.
+- Pendiente de conectar: exportación PDF, chat local validado, estado real del modelo instalado, métricas de días comparables y validación del flujo completo en dispositivo.
