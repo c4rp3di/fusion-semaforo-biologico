@@ -27,6 +27,9 @@ object NativeIA {
 
     // Bloque 2: motor de IA local
     external fun initEngine(modelPath: String): Boolean
+    // Formatea system/user con la plantilla ChatML del GGUF vía llama.cpp y
+    // aplica el prefijo oficial Qwen3 de thinking desactivado.
+    external fun formatQwen3NoThinkingPrompt(systemPrompt: String, userMessage: String): String
     external fun generate(prompt: String, maxTokens: Int): String
     external fun freeEngine()
 

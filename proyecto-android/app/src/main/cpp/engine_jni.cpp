@@ -12,6 +12,7 @@
 #include <sstream>
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include "ggml-backend.h"
 
 #include "llama.h"
@@ -24,6 +25,14 @@ static llama_model   * g_model = nullptr;
 static llama_context * g_ctx   = nullptr;
 static llama_sampler * g_smp   = nullptr;
 static std::mutex g_mutex;
+static std::mutex g_diag_mutex;
+static bool g_llama_logger_installed = false;
+static int g_last_gpu_layers_offloaded = -1;
+static int g_last_gpu_layers_total_reported = -1;
+static bool g_last_vulkan_model_buffer_seen = false;
+static bool g_last_generation_backend_initialized = false;
+static bool g_last_chat_template_applied = false;
+static bool g_last_no_think_prefix_added = false;
 static bool g_backend_initialized = false;
 static bool g_last_load_succeeded = false;
 static int g_last_model_layers = 0;
@@ -37,6 +46,26 @@ static double g_last_generation_ms = 0.0;
 static double g_last_tokens_per_second = 0.0;
 static std::string g_last_finish_reason = "NOT_RUN";
 static std::string g_last_error = "NONE";
+// Captura únicamente métricas de carga del modelo. No conserva prompts,
+// contenido generado ni rutas. El log de llama.cpp es global; se instala una vez.
+static void capture_llama_diagnostics(enum ggml_log_level, const char * text, void *) {
+    if (text == nullptr) return;
+    std::lock_guard<std::mutex> guard(g_diag_mutex);
+    const char * offload = std::strstr(text, "offloaded ");
+    if (offload != nullptr) {
+        int loaded = -1;
+        int total = -1;
+        if (std::sscanf(offload, "offloaded %d/%d layers to GPU", &loaded, &total) == 2) {
+            g_last_gpu_layers_offloaded = loaded;
+            g_last_gpu_layers_total_reported = total;
+        }
+    }
+    if (std::strstr(text, "Vulkan") != nullptr &&
+        std::strstr(text, "model buffer size") != nullptr) {
+        g_last_vulkan_model_buffer_seen = true;
+    }
+}
+
 static std::string json_escape(const std::string & value) {
     std::string out;
     for (char c : value) {
@@ -59,6 +88,20 @@ Java_com_tuu_semaforo_NativeIA_initEngine(JNIEnv * env, jobject, jstring model_p
     const char * path = env->GetStringUTFChars(model_path, nullptr);
     if (path == nullptr) {
         return JNI_FALSE;
+    }
+
+    if (!g_llama_logger_installed) {
+        llama_log_set(capture_llama_diagnostics, nullptr);
+        g_llama_logger_installed = true;
+    }
+    {
+        std::lock_guard<std::mutex> diag_guard(g_diag_mutex);
+        g_last_gpu_layers_offloaded = -1;
+        g_last_gpu_layers_total_reported = -1;
+        g_last_vulkan_model_buffer_seen = false;
+        g_last_generation_backend_initialized = false;
+        g_last_chat_template_applied = false;
+        g_last_no_think_prefix_added = false;
     }
 
     llama_backend_init();
@@ -119,6 +162,84 @@ Java_com_tuu_semaforo_NativeIA_initEngine(JNIEnv * env, jobject, jstring model_p
 }
 
 extern "C" JNIEXPORT jstring JNICALL
+Java_com_tuu_semaforo_NativeIA_formatQwen3NoThinkingPrompt(
+        JNIEnv * env, jobject, jstring system_prompt, jstring user_message) {
+    std::lock_guard<std::mutex> guard(g_mutex);
+    if (g_model == nullptr || g_ctx == nullptr) {
+        g_last_error = "ENGINE_NOT_INITIALIZED";
+        return env->NewStringUTF("");
+    }
+
+    const char * system_text = env->GetStringUTFChars(system_prompt, nullptr);
+    if (system_text == nullptr) {
+        g_last_error = "SYSTEM_PROMPT_ACCESS_FAILED";
+        return env->NewStringUTF("");
+    }
+    const char * user_text = env->GetStringUTFChars(user_message, nullptr);
+    if (user_text == nullptr) {
+        env->ReleaseStringUTFChars(system_prompt, system_text);
+        g_last_error = "USER_MESSAGE_ACCESS_FAILED";
+        return env->NewStringUTF("");
+    }
+
+    const char * chat_template = llama_model_chat_template(g_model, nullptr);
+    if (chat_template == nullptr || *chat_template == '\0') {
+        env->ReleaseStringUTFChars(system_prompt, system_text);
+        env->ReleaseStringUTFChars(user_message, user_text);
+        g_last_error = "CHAT_TEMPLATE_MISSING";
+        return env->NewStringUTF("");
+    }
+
+    llama_chat_message messages[] = {
+        { "system", system_text },
+        { "user", user_text }
+    };
+    const size_t initial_size =
+        (std::strlen(system_text) + std::strlen(user_text) + 256) * 2;
+    std::vector<char> formatted(std::max<size_t>(initial_size, 512), '\0');
+    int32_t formatted_size = llama_chat_apply_template(
+        chat_template, messages, 2, true, formatted.data(),
+        static_cast<int32_t>(formatted.size()));
+
+    if (formatted_size >= 0 &&
+        static_cast<size_t>(formatted_size) >= formatted.size()) {
+        formatted.resize(static_cast<size_t>(formatted_size) + 1, '\0');
+        formatted_size = llama_chat_apply_template(
+            chat_template, messages, 2, true, formatted.data(),
+            static_cast<int32_t>(formatted.size()));
+    }
+
+    env->ReleaseStringUTFChars(system_prompt, system_text);
+    env->ReleaseStringUTFChars(user_message, user_text);
+
+    if (formatted_size < 0 ||
+        static_cast<size_t>(formatted_size) >= formatted.size()) {
+        g_last_error = "CHAT_TEMPLATE_APPLY_FAILED";
+        return env->NewStringUTF("");
+    }
+
+    std::string prompt(formatted.data(), static_cast<size_t>(formatted_size));
+    const std::string assistant_prefix = "<|im_start|>assistant\n";
+    if (prompt.size() < assistant_prefix.size() ||
+        prompt.compare(prompt.size() - assistant_prefix.size(),
+                       assistant_prefix.size(), assistant_prefix) != 0) {
+        g_last_error = "CHAT_TEMPLATE_ASSISTANT_PREFIX_INVALID";
+        return env->NewStringUTF("");
+    }
+
+    // Equivalente exacto de enable_thinking=false en la plantilla oficial
+    // Qwen3: se prellena un bloque de pensamiento vacío y cerrado.
+    prompt += "<think>\n\n</think>\n\n";
+    {
+        std::lock_guard<std::mutex> diag_guard(g_diag_mutex);
+        g_last_chat_template_applied = true;
+        g_last_no_think_prefix_added = true;
+    }
+    g_last_error = "NONE";
+    return env->NewStringUTF(prompt.c_str());
+}
+
+extern "C" JNIEXPORT jstring JNICALL
 Java_com_tuu_semaforo_NativeIA_generate(JNIEnv * env, jobject, jstring prompt, jint max_tokens) {
     std::lock_guard<std::mutex> guard(g_mutex);
     const auto generation_start = std::chrono::steady_clock::now();
@@ -130,6 +251,10 @@ Java_com_tuu_semaforo_NativeIA_generate(JNIEnv * env, jobject, jstring prompt, j
         g_last_finish_reason = "ENGINE_NOT_INITIALIZED";
         g_last_error = "ENGINE_NOT_INITIALIZED";
         return env->NewStringUTF("");
+    }
+    {
+        std::lock_guard<std::mutex> diag_guard(g_diag_mutex);
+        g_last_generation_backend_initialized = g_backend_initialized;
     }
 
     const char * text = env->GetStringUTFChars(prompt, nullptr);
@@ -271,6 +396,21 @@ Java_com_tuu_semaforo_NativeIA_nativeDiagnostics(JNIEnv * env, jobject) {
         std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         if (lower.find("vulkan") != std::string::npos) vulkan_available = true;
     }
+    int gpu_layers_offloaded = -1;
+    int gpu_layers_total_reported = -1;
+    bool vulkan_model_buffer_seen = false;
+    bool last_generation_backend_initialized = false;
+    bool chat_template_applied = false;
+    bool no_think_prefix_added = false;
+    {
+        std::lock_guard<std::mutex> diag_guard(g_diag_mutex);
+        gpu_layers_offloaded = g_last_gpu_layers_offloaded;
+        gpu_layers_total_reported = g_last_gpu_layers_total_reported;
+        vulkan_model_buffer_seen = g_last_vulkan_model_buffer_seen;
+        last_generation_backend_initialized = g_last_generation_backend_initialized;
+        chat_template_applied = g_last_chat_template_applied;
+        no_think_prefix_added = g_last_no_think_prefix_added;
+    }
     std::ostringstream device_json;
     device_json << "[";
     for (size_t i = 0; i < devices.size(); ++i) {
@@ -297,7 +437,13 @@ Java_com_tuu_semaforo_NativeIA_nativeDiagnostics(JNIEnv * env, jobject) {
         << "\"backend_devices\":" << device_json.str() << ","
         << "\"gpu_layers_requested\":" << g_gpu_layers_requested << ","
         << "\"model_layers_total\":" << layers << ","
-        << "\"gpu_layers_confirmed\":\"NOT_EXPOSED_BY_LLAMA_PUBLIC_API\","
+        << "\"gpu_layers_confirmed\":\"" << (gpu_layers_offloaded >= 0 ? "LLAMA_LOAD_LOG_CONFIRMED" : "NOT_OBSERVED") << "\","
+        << "\"gpu_layers_offloaded\":" << gpu_layers_offloaded << ","
+        << "\"gpu_layers_total_reported\":" << gpu_layers_total_reported << ","
+        << "\"vulkan_model_buffer_seen\":" << (vulkan_model_buffer_seen ? "true" : "false") << ","
+        << "\"last_generation_backend_initialized\":" << (last_generation_backend_initialized ? "true" : "false") << ","
+        << "\"chat_template_applied\":" << (chat_template_applied ? "true" : "false") << ","
+        << "\"no_think_prefix_added\":" << (no_think_prefix_added ? "true" : "false") << ","
         << "\"context_size\":" << context << ","
         << "\"last_generation\":{"
             << "\"finish_reason\":\"" << json_escape(g_last_finish_reason) << "\","

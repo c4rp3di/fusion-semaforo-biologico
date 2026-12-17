@@ -22,6 +22,22 @@ class MedPsyExplainerTest {
         assertTrue(j.contains("\"cobertura\":\"PARCIAL\""))
     }
 
+    @Test fun think_completo_solo_deja_pasar_el_texto_posterior() {
+        val json = """{"explicacion":"La valoración es parcial.","recomendaciones":["Solicita valoración médica."],"preguntas_sugeridas":[]}"""
+        val raw = "<think>razonamiento interno en inglés</think>\n\n$json"
+        assertEquals(json, MedPsyExplainer.extraerRespuestaFinal(raw))
+    }
+
+    @Test fun think_sin_cierre_se_rechaza_sin_rescatar_json_interno() {
+        val raw = "<think>ejemplo {\"explicacion\":\"texto\"}"
+        assertEquals(null, MedPsyExplainer.extraerRespuestaFinal(raw))
+    }
+
+    @Test fun salida_sin_think_se_conserva() {
+        val raw = """{"explicacion":"La valoración es parcial."}"""
+        assertEquals(raw, MedPsyExplainer.extraerRespuestaFinal(raw))
+    }
+
     @Test fun fallback_sin_modelo_inmuta_nivel() {
         val r = engine.evaluar(DatosPaciente(edad = 40, ocrPulso = 70))
         val e = MedPsyExplainer().explicar(null, r)

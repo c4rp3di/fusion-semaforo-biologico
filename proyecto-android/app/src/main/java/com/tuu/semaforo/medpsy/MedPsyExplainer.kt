@@ -70,10 +70,20 @@ class MedPsyExplainer {
 
         fun esc(s: String) = s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ")
 
-        private fun promptChatMl(entrada: String): String =
-            "<|im_start|>system\n$SYSTEM_PROMPT<|im_end|>\n" +
-            "<|im_start|>user\n$entrada /no_think<|im_end|>\n" +
-            "<|im_start|>assistant\n"
+        /**
+         * Extrae la respuesta final solo si el bloque <think> está completo.
+         * Un bloque abierto o mal formado sigue siendo un rechazo (THINK_TAG).
+         */
+        internal fun extraerRespuestaFinal(salida: String): String? {
+            val inicio = salida.indexOf("<think>", ignoreCase = true)
+            val cierre = salida.lastIndexOf("</think>", ignoreCase = true)
+            if (inicio >= 0) {
+                if (cierre < inicio) return null
+                return salida.substring(cierre + "</think>".length).trimStart()
+            }
+            if (cierre >= 0) return null
+            return salida
+        }
 
         fun fallback(
             r: ResultadoTriaje,
@@ -116,9 +126,14 @@ class MedPsyExplainer {
             }
             DiagnosticEventLog.record("INFO", "medpsy", "model_load", "ok", cargaMs)
 
+            val prompt = NativeIA.formatQwen3NoThinkingPrompt(SYSTEM_PROMPT, entradaJson(r))
+            if (prompt.isBlank()) {
+                return fallback(r, "chat_template_error", cargaMs = cargaMs)
+            }
+
             val inicioInferencia = System.nanoTime()
             val salida = try {
-                NativeIA.generate(promptChatMl(entradaJson(r)), N_PREDICT_EXPLICADOR)
+                NativeIA.generate(prompt, N_PREDICT_EXPLICADOR)
             } finally {
                 inferenciaMs = (System.nanoTime() - inicioInferencia) / 1_000_000L
                 try { NativeIA.freeEngine() } catch (_: Exception) { }
@@ -127,14 +142,13 @@ class MedPsyExplainer {
             if (salida.isNullOrBlank())
                 return fallback(r, "salida_vacia", salida, cargaMs, inferenciaMs)
 
-            // No se intenta rescatar ni parsear razonamiento interno. Si el
-            // modelo lo emite, se rechaza la salida completa de forma explicita.
-            if (salida.contains("<think>", ignoreCase = true) ||
-                salida.contains("</think>", ignoreCase = true)) {
-                return fallback(r, "think_tag", salida, cargaMs, inferenciaMs)
-            }
+            // Salvaguarda estricta: solo se puede validar el texto posterior a
+            // un </think> real. Si el bloque queda abierto o mal formado,
+            // se conserva THINK_TAG y no se intenta rescatar el JSON de ejemplo.
+            val candidato = extraerRespuestaFinal(salida)
+                ?: return fallback(r, "think_tag", salida, cargaMs, inferenciaMs)
 
-            val v = parsearYValidar(salida, r.nivelAlerta, datosClave)
+            val v = parsearYValidar(candidato, r.nivelAlerta, datosClave)
             if (v.valido && v.explicacion != null) {
                 DiagnosticEventLog.record("INFO", "medpsy", "generation_validated", "ok", inferenciaMs)
                 Explicacion("MEDPSY", v.explicacion, v.recomendaciones, v.preguntasSugeridas,

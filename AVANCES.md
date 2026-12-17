@@ -230,3 +230,15 @@
   3. `ValidadorSalidaTest.fallback_por_cifra_no_presente`: un término prohibido posterior adelantaba el motivo y ocultaba NUMBER_CHECK.
 - Corrección: test de cobertura alineado con el contrato; validador prioriza dosis/unidades, después cifras no respaldadas y después prohibiciones generales. REGEX_DOSIS cubre mg, ml, g, mcg, ui, gotas, comprimidos, cápsulas, dosis, pauta y "cada X horas".
 - Se añade prueba parametrizada para esas unidades/pautas. Pendiente Run #119.
+
+
+## Run #119 — suite completa y cierre de fallos de validación
+
+- Run #119 (ID `50131558026`), commit `c12c36b8dc849eb0f9d539448f690c139bdfc9de`: SUCCESS.
+- Pasaron compilación, APK debug, suite completa de tests unitarios, gates zero-network pre-build y post-build, marcado y publicación del APK.
+- Se corrigió la precedencia de motivos del validador para que dosis/unidades y cifras no respaldadas no queden ocultas por prohibiciones generales. Se alineó un test de cobertura con el resultado PARCIAL real del motor; no se modificó el umbral del motor.
+- El usuario probó este APK en Xiaomi 13T Pro. MedPsy siguió en FALLBACK: 256/256 tokens, `MAX_TOKENS`, 174103 ms, 1.47039 tokens/s, salida iniciada por `<think>` y sin JSON final. SHA del modelo verificado.
+- Diagnóstico: el prompt se construía como ChatML manual y `/no_think` se añadía al texto del usuario; no se aplicaba el interruptor duro de Qwen3. El diagnóstico de backend se consultaba después de liberar el motor, por lo que `backend_initialized=false` describía el estado inactivo posterior y no probaba CPU durante la inferencia. Las capas GPU reales tampoco estaban registradas.
+- Próximo cambio: usar la plantilla ChatML detectada desde los metadatos GGUF mediante API llama.cpp y añadir el bloque vacío/cerrado `<think>\n\n</think>\n\n`, equivalente a `enable_thinking=false` en la plantilla Qwen3; conservar `n_predict=256` y el validador estricto. Añadir extracción únicamente después de un `</think>` completo, rechazando bloques abiertos.
+- Se añade captura de los mensajes de carga de llama.cpp para informar las capas realmente descargadas y la presencia de buffer Vulkan, además de conservar el estado del backend al inicio de la última generación. No se etiquetará CPU/GPU sin evidencia del log.
+- Estado de este cambio: preparado para Run #120; todavía no compilado ni probado en dispositivo.
