@@ -78,6 +78,12 @@ object HistorialPdfExporter {
                 val fecha = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(timestamp))
                 linea("$fecha · ${titulo(evento.modulo)}", 12f, true, 20f)
 
+                if (evento.modulo == "vision_observacional") {
+                    val zona = root?.optString("zona")
+                    val estado = root?.optJSONObject("evaluacion")?.optString("estado")
+                    linea("  " + DetalleVisualHistorial.formatear(zona, estado), 10f, false, 15f)
+                }
+
                 val medidas = root?.optJSONObject("medidas") ?: root?.optJSONObject("datos")
                 if (medidas != null) {
                     val keys = medidas.keys()
@@ -111,6 +117,7 @@ object HistorialPdfExporter {
         "voz" -> "Análisis de voz"
         "voz_nocturna" -> "Análisis acústico"
         "vision" -> "Análisis visual"
+        "vision_observacional" -> "Observación visual (no diagnóstica)"
         "episodio_rojo" -> "Episodio ROJO"
         else -> "Evento local"
     }

@@ -166,3 +166,12 @@
 - La guía de ojo indica iluminación indirecta cómoda y no dirigir linterna/flash al ojo.
 - Se amplían pruebas unitarias para comprobar que las cuatro zonas tienen guía y que solo la zona ocular (además de zonas desconocidas) bloquea la linterna.
 - Cambios agrupados en un único commit; Run #113 (ID `50041728408`): SUCCESS. Compilación Kotlin, APK debug, siete tests unitarios del contrato visual, gate zero-network pre/post-build, marcado y publicación: success. Artefacto `semaforo-debug-39d7c97c0a3d5ff3a01362e2de3ad0af2db330d4`, 35.227.839 bytes; SHA-256 `834eeffd2aee37f2fd721d32dffba84ed4937b5791f45e07749ce2228057ac9b`. No probado aún en el Xiaomi.
+
+
+## Historial de observaciones visuales — implementación en preparación (17-12-2026)
+
+- Los eventos `vision_observacional` se etiquetan en Historial como observaciones visuales no diagnósticas.
+- El detalle extrae solo zona y estado; fija la interpretación en `NO_EVALUABLE` y aclara que no significa normalidad/ausencia de lesión ni que la fotografía se conserve.
+- El PDF local incluye la misma nota descriptiva y no adjunta imágenes.
+- Se añaden pruebas unitarias del formato de detalle y de zonas desconocidas.
+- Cambios agrupados; Run CI pendiente. Sin validación en dispositivo.

@@ -66,7 +66,7 @@ class SemaforoController(context: Context) {
                 timestampMs = json?.optLong("timestampMs", evento.fechaMs) ?: evento.fechaMs,
                 fecha = fecha,
                 titulo = tituloEvento(modulo),
-                detalle = detalleEvento(modulo)
+                detalle = detalleEvento(modulo, json)
             )
         }
         val tendencias = evaluacion.sanitizacion.tendencias.mapNotNull { (clave, valor) ->
@@ -125,14 +125,19 @@ class SemaforoController(context: Context) {
         "voz" -> "Análisis de voz"
         "voz_nocturna" -> "Análisis acústico local"
         "vision" -> "Análisis visual local"
+        "vision_observacional" -> "Observación visual (no diagnóstica)"
         "episodio_rojo" -> "Episodio ROJO"
         else -> "Evento local"
     }
 
-    private fun detalleEvento(modulo: String): String = when (modulo) {
+    private fun detalleEvento(modulo: String, json: JSONObject?): String = when (modulo) {
         "onboarding" -> "Datos iniciales guardados de forma cifrada."
         "ocr" -> "Lectura confirmada por el usuario."
         "voz", "voz_nocturna", "vision" -> "Métricas derivadas guardadas localmente."
+        "vision_observacional" -> DetalleVisualHistorial.formatear(
+            json?.optString("zona"),
+            json?.optJSONObject("evaluacion")?.optString("estado")
+        )
         "episodio_rojo" -> "Registro de estado o acuse del episodio."
         else -> "Evento almacenado en el dispositivo."
     }

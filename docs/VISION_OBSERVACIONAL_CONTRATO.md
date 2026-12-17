@@ -128,7 +128,11 @@ No se conectará un modelo hasta disponer, por cada zona y tarea, de:
 
 La ausencia de detección nunca debe convertirse en «normal», «sin lesión» o «riesgo bajo». Una captura insuficiente o un modelo no disponible debe producir abstención explícita.
 
-## 8. Pruebas y estado
+## 8. Presentación en historial y PDF
+
+Los eventos `vision_observacional` se muestran en el Historial con el nombre de la zona y el estado `NO_EVALUABLE`. El detalle recuerda que ese estado no indica normalidad ni ausencia de lesión y que la fotografía no se conserva. La exportación PDF muestra la misma información descriptiva; nunca adjunta imágenes ni inventa hallazgos.
+
+## 9. Pruebas y estado
 
 Pruebas unitarias previstas/añadidas:
 - Solo se aceptan las cuatro zonas expuestas en la UI.
