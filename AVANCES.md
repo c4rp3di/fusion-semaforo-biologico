@@ -139,3 +139,15 @@
 - La captura genera un evento observacional separado (`procedencia=CAMARA`, timestamp, reloj monotónico, bootCount opcional, zona y calidad heurística marcada como no calibrada). No se convierte en `Medida` ni entra en Safety Gate/scores.
 - Se garantiza liberación del Bitmap en `finally`; se guarda solo el JSON observacional cifrado en BuzonCentral, nunca la fotografía. La UI informa que no hay diagnóstico ni cambio de semáforo.
 - Esta entrega es infraestructura de captura/registro V1a, no un analizador de piel/uñas/ojos ni un gate de calidad validado. La calibración de calidad y el contrato clínico versionado quedan pendientes.
+
+
+## Run #111 y contrato visual 1.0.0 (17-12-2026)
+
+- Run #111 (ID `50037776951`) sobre el commit `80ca3082f4b58db27002117dde6565d607cf1450`: SUCCESS. Compilación Kotlin, APK debug, tests unitarios, gates zero-network pre/post-build, marcado de commit y publicación: success.
+- Artefacto publicado: `semaforo-debug-80ca3082f4b58db27002117dde6565d607cf1450`, 35.219.238 bytes, SHA-256 `4076301c1253e317a31dacbb115c32c40ad43fd9e86aee2bd414580d82cfb921`.
+- Contrato observacional visual 1.0.0: evento con ID local, zona, timestamp wall-clock/monotónico/bootCount, dimensiones, calidad técnica experimental y evaluación `NO_EVALUABLE` mientras no haya modelo clínico validado.
+- Se sustituye el objeto provisional `OjoClinicoModel` por `VisionObservacional`; no carga TFLite ni produce diagnósticos. La fotografía sigue sin persistirse; solo se guarda el evento JSON cifrado.
+- `MedidasRepository` declara explícitamente que `vision_observacional` no se convierte en `Medida`; no entra en SafetyGate, Scores ni Correlations. No se altera el canal antiguo `vision` del contrato 1.3.0.
+- La zona queda congelada al disparar la captura para evitar que un cambio de selector durante el procesamiento atribuya la foto a otra zona.
+- Añadidas pruebas unitarias de zona, calidad, dimensiones, marcas temporales y estado de abstención.
+- CI de este cambio y prueba funcional en Xiaomi: pendientes. La V1a/1.0.0 no es un analizador médico.

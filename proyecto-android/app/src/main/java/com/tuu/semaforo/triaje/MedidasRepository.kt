@@ -151,6 +151,11 @@ object MedidasRepository {
                             if (valor is Number) agregarEventoSensor(candidatas, destino, valor, root)
                         }
                     }
+                    "vision_observacional" -> {
+                        // Contrato visual independiente. No convertir zonas/fotos/calidad
+                        // en Medida ni alimentar SafetyGate, Scores o Correlations.
+                        Unit
+                    }
                 }
             } catch (_: Exception) {
                 // Un evento mal formado no invalida el resto del historial.

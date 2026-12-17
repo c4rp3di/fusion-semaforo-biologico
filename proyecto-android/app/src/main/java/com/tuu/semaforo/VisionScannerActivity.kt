@@ -25,12 +25,9 @@ import androidx.camera.view.PreviewView
 import java.util.concurrent.Executor
 
 /**
- * Bloque 3.5, modulo 3.1: "Ojo Clinico".
- * Escaneo visual SOBRE DEMANDA: camara (frontal o trasera, seleccionable,
- * con linterna para la trasera) + boton de captura.
- * La imagen vive en RAM (Bitmap), se analiza y se destruye; del analisis
- * solo queda el JSON de contrato en el Buzon Central cifrado.
- * El modelo se carga en onCreate y se libera en onDestroy.
+ * Captura visual observacional bajo demanda.
+ * La foto solo vive en RAM; se conserva un evento técnico cifrado.
+ * No ejecuta modelos ni crea medidas clínicas ni modifica el semáforo.
  */
 class VisionScannerActivity : ComponentActivity() {
 
@@ -58,8 +55,6 @@ class VisionScannerActivity : ComponentActivity() {
             finish()
             return
         }
-        OjoClinicoModel.cargar(applicationContext)
-
         val ui = LinearLayout(this)
         ui.orientation = LinearLayout.VERTICAL
         ui.setPadding(24, 48, 24, 24)
@@ -154,6 +149,9 @@ class VisionScannerActivity : ComponentActivity() {
 
     private fun capturarFoto() {
         val ic = captura ?: return
+        // Congelar la zona en el instante de captura: el usuario puede cambiarla
+        // mientras CameraX entrega/procesa el frame.
+        val zonaCapturada = zona
         try {
             ic.takePicture(execPrincipal, object : ImageCapture.OnImageCapturedCallback() {
                 override fun onCaptureSuccess(image: ImageProxy) {
@@ -162,7 +160,7 @@ class VisionScannerActivity : ComponentActivity() {
                             Log.w(TAG, "frame no convertible: " + e.message); null
                         }
                         image.close()
-                        if (bmp != null) procesar(bmp) else resultado.text = "Captura no valida"
+                        if (bmp != null) procesar(bmp, zonaCapturada) else resultado.text = "Captura no valida"
                     } catch (e: Exception) {
                         image.close()
                         Log.w(TAG, "proceso fallido: " + e.message)
@@ -178,10 +176,10 @@ class VisionScannerActivity : ComponentActivity() {
         }
     }
 
-    private fun procesar(bmp: Bitmap) {
+    private fun procesar(bmp: Bitmap, zonaCapturada: String) {
         Thread {
             val json = try {
-                OjoClinicoModel.analizar(applicationContext, bmp, zona)
+                VisionObservacional.crearRegistro(applicationContext, bmp, zonaCapturada)
             } catch (_: Exception) {
                 """{"error":"analisis_fallido"}"""
             } finally {
@@ -229,6 +227,5 @@ class VisionScannerActivity : ComponentActivity() {
     override fun onDestroy() {
         soltarCamara()
         super.onDestroy()
-        OjoClinicoModel.liberar() // regla de memoria del blueprint
     }
 }

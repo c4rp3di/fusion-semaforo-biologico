@@ -158,3 +158,12 @@ Se implementó una primera ruta observacional segura:
 - La interfaz aclara que no hay diagnóstico ni cambio de semáforo.
 
 **Pendiente:** calibrar calidad con capturas reales; diseñar extensión versionada de procedencia/observación; seguimiento fotográfico; modelos específicos con validación externa y revisión clínica. No se ha validado en dispositivo ni clínicamente.
+
+
+## Addendum V1b — contrato observacional independiente 1.0.0
+
+La implementación V1a se formaliza como evento técnico versionado. Su módulo es `vision_observacional`, su procedencia `CAMARA` y su resultado es siempre `NO_EVALUABLE` en la versión actual. La calidad de imagen se etiqueta `NO_CALIBRADA`, sin gate.
+
+El evento se conserva cifrado, pero no se persiste la fotografía. `MedidasRepository` ignora explícitamente este módulo para impedir que se transforme accidentalmente en una `Medida`. No se añade `CAMARA` al enum clínico y no se reutilizan variables de piel/uñas/ojos del contrato 1.3.0.
+
+La captura continúa separada de rPPG y de OCR. El contrato completo se documenta en `docs/VISION_OBSERVACIONAL_CONTRATO.md`. El estado `NO_EVALUABLE` no significa ausencia de lesión ni normalidad.
