@@ -264,3 +264,15 @@
 - Rendimiento aún insuficiente para interacción ágil: 0,94 tokens/s y 138 s para 130 tokens. No modificar todavía `n_predict`, contexto ni cuantización sin contrastar primero con `PLAN.md` y medir el coste de carga/inferencia de forma separada. La carga de modelo fue 4.776 ms.
 - Privacidad/integridad del informe: no incluye datos clínicos ni salida cruda; JNI/modelo OK; no declara permiso INTERNET.
 - Esta es una prueba funcional real del motor MedPsy y evidencia de Vulkan en el Xiaomi. No demuestra por sí sola la calidad semántica de la explicación, el cumplimiento de todas las reglas de salida más allá de la validación registrada, ni el comportamiento de otras funciones de la app.
+
+
+## Runs #121–#122 — publicación temporal ApkRunner (17-12-2026)
+
+- Run #121 (ID `50146425164`), commit `6073c88549fc4738ecc313b6b388a28bb02874f4`: SUCCESS. Validó el cambio inicial del workflow; no publicó Release porque el mensaje de ese commit no llevaba la marca `[apkrunner-public]`.
+- Run #122 (ID `50146485653`), commit `53c6966af5b5784fa835d5b1e15a81ac47e37dd2`: SUCCESS. Compilación, suite completa, gates zero-network pre/post-build, marcado, publicación temporal y artefacto estándar: success.
+- Release temporal creado: `apkrunner-53c6966af5b5784fa835d5b1e15a81ac47e37dd2`; APK `semaforo-debug-53c6966.apk`, 104.027.223 bytes, SHA-256 `bad6a0ef81a9630cd68219647dcdb67a18a7c7f383f9741bef7ff3f64b9b79d6`.
+- ApkRunner Android 15 instaló y abrió el APK. Batería de humo: onboarding/perfil inicial, cuestionario trivalente, Panel, Historial, exportación PDF por SAF, generación y guardado del diagnóstico TXT, Ajustes y estado deshabilitado del Chat sin modelo instalado. El historial mostró el evento Perfil inicial; no se observó un evento de evaluación guardado en esta prueba.
+- Resultado del cuestionario sintético: `INDETERMINADO`, cobertura mínima, pendiente de confirmar fecha de nacimiento. Se verificó que el dato de edad no se inventa. No es una prueba clínica.
+- PDF `Semaforo-Biologico-Historial.pdf` apareció en Descargas (51,69 kB). El diagnóstico informó `Informe listo · 2679 caracteres` y el selector SAF guardó `Semaforo-Biologico-Diagnostico.txt`.
+- Logcat filtrado por errores: sin líneas. ApkRunner: `No crashes so far`. El dispositivo remoto se detuvo al terminar. No se probó cámara, micrófono, MedPsy ni rendimiento Vulkan en ApkRunner; esos puntos se deben probar en el Xiaomi real.
+- El Release es temporal y debe eliminarse ahora que la batería terminó. No reutilizar su URL para distribuciones permanentes.
