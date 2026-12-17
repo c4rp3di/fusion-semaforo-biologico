@@ -352,3 +352,7 @@ No se declara resuelto el rendimiento ni se atribuye el cuello de botella a CPU/
 
 
 - Run #126 (ID `50159633327`), commit `a5ad42a01a2af6b3038b2ca28630b7a26334a98d`: SUCCESS. Compilación Kotlin/C++, APK debug, suite completa de tests, gate zero-network pre-build y post-build, marcado y publicación: success. Artefacto `semaforo-debug-a5ad42a01a2af6b3038b2ca28630b7a26334a98d`, 35.228.258 bytes; digest `sha256:d8a51f687254f80290bdbc2580539b3305423ea9b09a6c469ac43ca20bd4f355`. Esta versión contiene la configuración CPU/Vulkan, hilos, F16 y métricas desglosadas, pero no incluye aún el guard de concurrencia y ajuste de entorno añadido en #127.
+
+
+- Run #127 (ID `50159829742`), commit `4b27a744ee24e6ad72f57e86916c69ee57ba9605`: SUCCESS. Compilación, suite completa, gates zero-network pre/post-build, marcado y publicación: success. Artefacto `semaforo-debug-4b27a744ee24e6ad72f57e86916c69ee57ba9605`, 35.229.061 bytes; digest `sha256:474e63048f40999295ce36be288063acdfe93ffd8109774d9891ea8ba6b41f36`.
+- Revisión posterior del diff detectó que el guard `pruebaEnCurso` se consultaba y se liberaba, pero no se activaba al inicio; además, los controles de Ajustes podían quedar fuera de pantalla en móviles. Corrección en commit `51278a7b417f6898187431c67cfd838e3cea638e`; Run #128 pendiente. No recomendar instalar #127 como APK final del benchmark hasta validar #128.
