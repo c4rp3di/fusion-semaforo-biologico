@@ -108,7 +108,7 @@ class AjustesActivity : Activity() {
         }
         cont.addView(btnDiag)
 
-        setContentView(cont)
+        setContentView(android.widget.ScrollView(this).apply { addView(cont) })
         refrescarEstado()
     }
 
@@ -193,6 +193,7 @@ class AjustesActivity : Activity() {
             Toast.makeText(this, TextosFijos.BANNER_SIN_MODELO, Toast.LENGTH_LONG).show()
             return
         }
+        pruebaEnCurso = true
         salida.text = "Textos fijos:\n" + TextosFijos.DISCLAIMER + "\nEjecutando MedPsy…"
         val debug = (applicationInfo.flags and
             android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0

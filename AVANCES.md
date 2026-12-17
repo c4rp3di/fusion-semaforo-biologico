@@ -345,3 +345,7 @@ No se declara resuelto el rendimiento ni se atribuye el cuello de botella a CPU/
 - Corrección en commit `a5ad42a01a2af6b3038b2ca28630b7a26334a98d`: mover el bloque de métricas al JSON de `nativeDiagnostics()` y distinguir `backend_requested=CPU|Vulkan`. Run #126 (ID `50159633327`): pendiente de resultado.
 - Endurecimiento adicional en commit `4b27a744ee24e6ad72f57e86916c69ee57ba9605`: limpieza de la variable F16 al restablecer configuración y bloqueo de pruebas simultáneas. Run #127 (ID `50159829742`): pendiente de resultado.
 - Ninguno de estos runs ha producido todavía un APK validado. No se debe instalar ni probar el commit fallido #125.
+
+
+- Corrección de UI detectada al revisar el diff de #127: faltaba activar `pruebaEnCurso` al iniciar (la protección existía pero permanecía siempre falsa). Se activa antes de lanzar el hilo, y se hace Ajustes desplazable para que los controles de benchmark/copia sean accesibles en móvil. Se corrige el salto de línea de la ventana de salida cruda.
+- Run #128 será el CI de esta corrección; #126 y #127 siguen pendientes al registrar esta nota.
