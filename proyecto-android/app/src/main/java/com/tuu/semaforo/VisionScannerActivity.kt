@@ -181,11 +181,7 @@ class VisionScannerActivity : ComponentActivity() {
     private fun procesar(bmp: Bitmap) {
         Thread {
             val json = OjoClinicoModel.analizar(bmp, zona)
-            val debug = (applicationInfo.flags and
-                android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
-            if (debug) {
-                Log.d("Semaforo", "OJO dsp=" + json) // solo numeros del contrato
-            }
+            // El JSON se persiste cifrado; nunca se vuelca a Logcat.
             bmp.recycle() // privacidad visual: la imagen muere aqui
             BuzonCentral.insertar(applicationContext, json)
             hiloPrincipal.post { resultado.text = json }

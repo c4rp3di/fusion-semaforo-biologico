@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
+import org.json.JSONObject
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -32,11 +33,11 @@ object VisionCapturer {
     @SuppressLint("RestrictedApi")
     fun capturar(owner: LifecycleOwner, context: Context, milis: Int, cb: (String) -> Unit) {
         if (!permisoConcedido(context)) {
-            cb("{\"perclos\":0,\"tension\":0,\"vfc\":0}")
+            cb("{\"error\":\"permiso_denegado\"}")
             return
         }
         if (owner.lifecycle.currentState == Lifecycle.State.DESTROYED) {
-            cb("{\"perclos\":0,\"tension\":0,\"vfc\":0}")
+            cb("{\"error\":\"ciclo_vida_finalizado\"}")
             return
         }
         val pool: ExecutorService = Executors.newSingleThreadExecutor()
@@ -122,17 +123,21 @@ object VisionCapturer {
                         // ya desligado
                     }
                     pool.shutdown()
-                    val json = NativeIA.analizarVision(
-                        greens.toFloatArray(), darks.toFloatArray(),
-                        stamps.toFloatArray(), stamps.size
-                    )
+                    val json = if (stamps.size < 2) {
+                        JSONObject().put("error", "captura_insuficiente").toString()
+                    } else {
+                        NativeIA.analizarVision(
+                            greens.toFloatArray(), darks.toFloatArray(),
+                            stamps.toFloatArray(), stamps.size
+                        )
+                    }
                     cb(json)
                 }.start()
                         } catch (e: Exception) {
                             Log.e(TAG, "camara no disponible: " + e.message)
                             fin.set(true)
                             pool.shutdown()
-                            cb("{\"perclos\":0,\"tension\":0,\"vfc\":0}")
+                            cb("{\"error\":\"camara_no_disponible\"}")
                         }
                     }
                 }, java.util.concurrent.Executors.newSingleThreadExecutor())
@@ -140,7 +145,7 @@ object VisionCapturer {
                 Log.e(TAG, "camara no disponible: " + e.message)
                 fin.set(true)
                 pool.shutdown()
-                cb("{\"perclos\":0,\"tension\":0,\"vfc\":0}")
+                cb("{\"error\":\"camara_no_disponible\"}")
             }
         }
     }

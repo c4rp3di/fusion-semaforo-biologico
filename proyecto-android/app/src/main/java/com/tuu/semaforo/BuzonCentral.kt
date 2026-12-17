@@ -1,6 +1,7 @@
 package com.tuu.semaforo
 
 import android.content.ContentValues
+import android.database.Cursor
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -30,22 +31,71 @@ object BuzonCentral {
     @Volatile
     private var db: SQLiteDatabase? = null
 
+    data class Evento(
+        val id: Long,
+        val fechaMs: Long,
+        val modulo: String,
+        val json: String
+    )
+
     @Synchronized
-    fun insertar(context: Context, json: String) {
-        try {
-            val d = abrir(context)
+    fun insertar(context: Context, json: String): Boolean {
+        return try {
+            val d = abrir(context.applicationContext)
             val modulo = try {
                 JSONObject(json).optString("modulo", "desconocido")
-            } catch (e: Exception) { "desconocido" }
+            } catch (_: Exception) { "desconocido" }
             val cv = ContentValues()
             cv.put("fecha", System.currentTimeMillis())
             cv.put("modulo", modulo)
             cv.put("json", json)
-            d.insert("Eventos", null, cv)
-            Log.i(TAG, "EVENTO: " + json)
-        } catch (e: Exception) {
-            Log.w(TAG, "no se pudo insertar en el buzon: " + e.message)
+            val id = d.insert("Eventos", null, cv)
+            if (id < 0L) {
+                Log.e(TAG, "No se pudo guardar el evento cifrado.")
+                false
+            } else true
+        } catch (_: Exception) {
+            // Nunca registrar el JSON clínico ni valores del evento en Logcat.
+            Log.e(TAG, "Fallo al guardar un evento en el buzón cifrado.")
+            false
         }
+    }
+
+    /** Lectura local de eventos ya cifrados, para historial y reconstrucción del snapshot. */
+    @Synchronized
+    fun listarEventos(
+        context: Context,
+        desdeMs: Long = 0L,
+        modulo: String? = null,
+        limite: Int = 500
+    ): List<Evento> {
+        val d = abrir(context.applicationContext)
+        val maximo = limite.coerceIn(1, 5000)
+        val sql = if (modulo == null) {
+            "SELECT id, fecha, modulo, json FROM Eventos WHERE fecha >= ? ORDER BY fecha DESC LIMIT ?"
+        } else {
+            "SELECT id, fecha, modulo, json FROM Eventos WHERE fecha >= ? AND modulo = ? ORDER BY fecha DESC LIMIT ?"
+        }
+        val args = if (modulo == null) {
+            arrayOf(desdeMs.toString(), maximo.toString())
+        } else {
+            arrayOf(desdeMs.toString(), modulo, maximo.toString())
+        }
+        val eventos = ArrayList<Evento>()
+        val cursor: Cursor = d.rawQuery(sql, args)
+        cursor.use {
+            while (it.moveToNext()) {
+                eventos.add(
+                    Evento(
+                        id = it.getLong(0),
+                        fechaMs = it.getLong(1),
+                        modulo = it.getString(2),
+                        json = it.getString(3)
+                    )
+                )
+            }
+        }
+        return eventos
     }
 
     private fun abrir(context: Context): SQLiteDatabase {

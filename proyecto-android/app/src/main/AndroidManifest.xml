@@ -37,6 +37,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".VoiceAnalysisActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ImportadorOCRActivity"
             android:exported="false" />
 

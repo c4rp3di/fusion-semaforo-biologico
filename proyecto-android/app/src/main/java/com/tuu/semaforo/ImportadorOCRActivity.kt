@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import android.widget.Button
 import android.widget.LinearLayout
@@ -40,6 +42,9 @@ class ImportadorOCRActivity : ComponentActivity() {
 
     private lateinit var previewView: PreviewView
     private lateinit var resultado: TextView
+    private lateinit var confirmar: Button
+    private lateinit var descartar: Button
+    private var pendiente: String? = null
     private var captura: ImageCapture? = null
     private val hiloPrincipal = Handler(Looper.getMainLooper())
     private val execPrincipal = Executor { hiloPrincipal.post(it) }
@@ -71,6 +76,18 @@ class ImportadorOCRActivity : ComponentActivity() {
         resultado.text = "Encuadra la pantalla del tensiometro."
         resultado.textSize = 13f
         ui.addView(resultado)
+
+        confirmar = Button(this)
+        confirmar.text = "Confirmar y guardar lectura"
+        confirmar.isEnabled = false
+        confirmar.setOnClickListener { confirmarLectura() }
+        ui.addView(confirmar)
+
+        descartar = Button(this)
+        descartar.text = "Descartar lectura"
+        descartar.isEnabled = false
+        descartar.setOnClickListener { descartarLectura() }
+        ui.addView(descartar)
 
         setContentView(ui)
         arrancarCamara()
@@ -144,10 +161,19 @@ class ImportadorOCRActivity : ComponentActivity() {
                 return@Thread
             }
             bmp.recycle() // privacidad visual: la foto muere aqui
-            Log.i(TAG, "OCR texto: " + texto.take(400))
             val json = parsear(texto)
-            BuzonCentral.insertar(applicationContext, json)
-            runOnUiThread { resultado.text = json }
+            // El OCR es provisional: no se persiste hasta la confirmación explícita.
+            runOnUiThread {
+                val m = JSONObject(json).optJSONObject("medidas") ?: JSONObject()
+                val hayLectura = listOf(
+                    "tension_sistolica", "tension_diastolica", "ocr_pulso"
+                ).any { !m.isNull(it) }
+                pendiente = json.takeIf { hayLectura }
+                resultado.text = if (hayLectura) resumen(json)
+                    else "No se reconocieron valores clínicos. No hay nada que guardar."
+                confirmar.isEnabled = hayLectura
+                descartar.isEnabled = hayLectura
+            }
         }.start()
     }
 
@@ -162,22 +188,60 @@ class ImportadorOCRActivity : ComponentActivity() {
         }
     }
 
+    private fun resumen(json: String): String {
+        val medidas = JSONObject(json).optJSONObject("medidas") ?: JSONObject()
+        fun valor(clave: String): String =
+            if (medidas.isNull(clave)) "No detectado" else medidas.optString(clave)
+        return "LECTURA PROVISIONAL — revisa antes de guardar. " +
+            "Sistólica: ${valor("tension_sistolica")} mmHg · " +
+            "Diastólica: ${valor("tension_diastolica")} mmHg · " +
+            "Pulso: ${valor("ocr_pulso")} lpm"
+    }
+
+    private fun confirmarLectura() {
+        val json = pendiente ?: return
+        val guardado = BuzonCentral.insertar(applicationContext, json)
+        pendiente = if (guardado) null else json
+        confirmar.isEnabled = !guardado
+        descartar.isEnabled = true
+        resultado.text = if (guardado) {
+            "Lectura confirmada y guardada en el almacenamiento cifrado."
+        } else {
+            "No se pudo guardar la lectura. Sigue pendiente; puedes reintentar o descartarla."
+        }
+    }
+
+    private fun descartarLectura() {
+        pendiente = null
+        confirmar.isEnabled = false
+        descartar.isEnabled = false
+        resultado.text = "Lectura descartada. No se ha guardado ningún dato."
+    }
+
     /**
-     * Regex clinicas (blueprint 3.5, modulo 3.3):
-     *   tension: \\d{2,3}/\\d{2,3}   pulso: \\d{2,3} ppm|lpm
-     * Valores 0 = no encontrado (honesto; no se inventa la lectura).
+     * OCR provisional. Los campos ausentes son null, nunca cero; el
+     * Sanitizador y la confirmación del usuario deciden si se incorporan.
      */
     private fun parsear(texto: String): String {
         val tension = Regex("(\\d{2,3})\\s*/\\s*(\\d{2,3})").find(texto)
         val pulso = Regex("(\\d{2,3})\\s*(?:ppm|lpm)", RegexOption.IGNORE_CASE).find(texto)
-        val sistolica = tension?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
-        val diastolica = tension?.groupValues?.getOrNull(2)?.toIntOrNull() ?: 0
-        val p = pulso?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+        val sistolica = tension?.groupValues?.getOrNull(1)?.toIntOrNull()
+        val diastolica = tension?.groupValues?.getOrNull(2)?.toIntOrNull()
+        val frecuencia = pulso?.groupValues?.getOrNull(1)?.toIntOrNull()
+        val bootCount = try {
+            Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT)
+        } catch (_: Exception) { null }
+        val medidas = JSONObject()
+            .put("tension_sistolica", sistolica ?: JSONObject.NULL)
+            .put("tension_diastolica", diastolica ?: JSONObject.NULL)
+            .put("ocr_pulso", frecuencia ?: JSONObject.NULL)
         return JSONObject()
             .put("modulo", "ocr")
-            .put("sistolica", sistolica)
-            .put("diastolica", diastolica)
-            .put("pulso", p)
+            .put("timestampMs", System.currentTimeMillis())
+            .put("elapsedRealtimeMs", SystemClock.elapsedRealtime())
+            .put("bootCount", bootCount ?: JSONObject.NULL)
+            .put("procedencia", "DISPOSITIVO_OCR")
+            .put("medidas", medidas)
             .toString()
     }
 }

@@ -16,9 +16,12 @@ import android.hardware.SensorManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import androidx.lifecycle.LifecycleService
 import java.util.Calendar
+import org.json.JSONObject
 
 /**
  * Orquestador de percepcion (Blueprint bloques 3/6).
@@ -122,10 +125,15 @@ class PercepcionService : LifecycleService() {
                     try {
                         val buf = AudioCapturer.grabar(applicationContext, 5000)
                         if (buf != null && buf.size > 8000) {
-                            val json = NativeIA.analizarAudio(buf)
-                            Log.i(TAG, "AUDIO: " + json)
+                            try {
+                                guardarEvento("voz", NativeIA.analizarAudio(buf), 5000)
+                                Log.i(TAG, "Análisis acústico completado.")
+                            } finally {
+                                buf.fill(0)
+                            }
                         } else {
                             Log.w(TAG, "AUDIO: captura insuficiente")
+                            buf?.fill(0)
                         }
                     } catch (e: Exception) {
                         Log.w(TAG, "AUDIO: " + e.message)
@@ -133,7 +141,8 @@ class PercepcionService : LifecycleService() {
                     // Trigger diurno: 5 s de camara frontal silenciosa
                     try {
                         VisionCapturer.capturar(this@PercepcionService, applicationContext, 5000) { json ->
-                            Log.i(TAG, "VISION: " + json)
+                            guardarEvento("vision", json, 5000)
+                            Log.i(TAG, "Análisis visual completado.")
                         }
                     } catch (e: Exception) {
                         Log.w(TAG, "VISION: " + e.message)
@@ -157,6 +166,24 @@ class PercepcionService : LifecycleService() {
         }
     }
 
+    /** Persiste solo métricas derivadas; nunca buffers PCM ni JSON clínico en Logcat. */
+    private fun guardarEvento(modulo: String, json: String, duracionMs: Int) {
+        val datos = try { JSONObject(json) } catch (_: Exception) { return }
+        if (datos.has("error")) return
+        val bootCount = try {
+            Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT)
+        } catch (_: Exception) { null }
+        val evento = JSONObject()
+            .put("modulo", modulo)
+            .put("timestampMs", System.currentTimeMillis())
+            .put("elapsedRealtimeMs", SystemClock.elapsedRealtime())
+            .put("bootCount", bootCount ?: JSONObject.NULL)
+            .put("procedencia", "SENSOR_MOVIL")
+            .put("duracionMs", duracionMs)
+            .put("datos", datos)
+        BuzonCentral.insertar(applicationContext, evento.toString())
+    }
+
     // -------- Motor C: noche --------
     private fun motorNocturno(): Thread {
         return Thread {
@@ -164,12 +191,14 @@ class PercepcionService : LifecycleService() {
                 try {
                     if (esNoche() && cargando() && oscuro() && inmobil()) {
                         val buf = AudioCapturer.grabar(applicationContext, 10000)
-                        if (buf != null && buf.size >= 8000) {
-                            val r = AudioCapturer.rms(buf)
-                            if (r > UMBRAL_RONQUIDO) {
-                                Log.i(TAG, "Evento nocturno detectado (rms=" + r + ")")
-                                val json = NativeIA.analizarAudio(buf)
-                                Log.i(TAG, "NIGHT: " + json)
+                        if (buf != null) {
+                            try {
+                                if (buf.size >= 8000 && AudioCapturer.rms(buf) > UMBRAL_RONQUIDO) {
+                                    Log.i(TAG, "Evento acústico nocturno detectado.")
+                                    guardarEvento("voz_nocturna", NativeIA.analizarAudio(buf), 10000)
+                                }
+                            } finally {
+                                buf.fill(0)
                             }
                         }
                     }

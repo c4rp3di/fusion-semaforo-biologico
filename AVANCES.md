@@ -3,7 +3,7 @@
 ## Bloque 4.3 — contrato de datos 1.3.0
 
 - Base de trabajo: rama main.
-- Último CI completamente verde antes de esta revisión: run #96, commit 8d7e5c0b51d65947671a6c24c76f04fd3c8682d6.
+- Run #96: success, commit 8d7e5c0b51d65947671a6c24c76f04fd3c8682d6.
 - Commit fase 1: 25286e55564742a643b9ff2d5199f6bdeb3ebdf9; run #97: success.
 - Sanitizador valida tos_tipo contra seca|humeda y los valores de piel contra [0,1].
 - Los casos de demostración MedPsy de AjustesActivity pasan por EvaluadorTriaje130, no llaman directamente a TriajeEngine.
@@ -11,18 +11,30 @@
 - Sanitizador.Resultado expone todas las medidas aceptadas y las antigüedades de confirmación de nacimiento/anticoagulantes; pruebas de retención de datos auxiliares, confirmación a 30/365 días y TTL de glucosa OCR.
 - El catálogo ejecutable de TTL/procedencias cotejado contra triaje_rules.json > contrato_datos_v1_3_0 > ttl_y_procedencia coincide en los grupos G1–G9.
 - SENSOR_MOVIL queda limitado al canal de correlaciones; trend_only se separa del snapshot de triaje.
-- Auditoría de rutas: no se encontró un flujo productivo de evaluación conectado todavía; la UI principal sigue siendo un menú de módulos. La integración funcional con captura, persistencia y presentación pertenece a la siguiente capa de aplicación/UI.
+- Auditoría de rutas: no se encontró un flujo productivo de evaluación conectado todavía; la integración funcional con captura, persistencia y presentación pertenece a la siguiente capa de aplicación/UI.
+- El bloque 4.3 queda cerrado como capa ejecutable del contrato. No equivale a validación clínica ni prueba en dispositivo real.
 
-## Bloque 5 — UI Compose (fase de base visual)
+## Bloque 5 — base visual Compose
 
-- Preparados componentes de Panel, Historial, Chat y Ajustes, navegación inferior y FAB Escanear.
-- Cabecera persistente, banner ROJO global con acceso al número de emergencias y acuse explícito separado del cierre.
-- Estados neutros para vacío/desactualizado/indeterminado; VERDE usa el literal del contrato.
+- Commit UI base: 4e1ce1abf3abd9ee858dbdfaa973c929d3bf9c97.
+- Run #99 falló por el import de KeyboardOptions; corrección en 398a4eca1f065f28b50d112225f89401c73af56d.
+- Run #100: success; compilación APK, tests, gate de red y publicación completados.
+- Preparados Panel, Historial, Chat, Ajustes, navegación inferior y FAB Escanear.
+- Cabecera persistente, banner ROJO global, chip ROJO reciente, estados neutros y literal VERDE del contrato.
 - Onboarding con fecha/año de nacimiento, país y respuestas trivalentes Sí/No/No lo sé.
-- Historial con filtros Día/Semana/Mes, eventos y acción de exportación PDF (pendiente de conectar); tendencias solo con al menos siete días.
-- Chat acotado: muestra nivel y motivo fijos, sugerencias y envío deshabilitado sin modelo local.
-- Ajustes con control de monitorización, instalación/verificación del modelo, número de emergencias y privacidad.
-- Esta fase es solo la base visual; aún no conecta MainActivity, repositorios ni ViewModel.
+- Historial Día/Semana/Mes, eventos y exportación PDF pendiente de conectar; tendencias solo con siete días.
+- Chat con nivel/motivo fijos, sugerencias y envío deshabilitado sin modelo local.
+- Ajustes con monitorización, modelo local, número de emergencias y privacidad.
+- La base visual aún no está conectada a MainActivity, repositorios ni ViewModel.
+
+## Bloque 5 — captura y privacidad, fase de integración
+
+- Preparada VoiceAnalysisActivity: captura local de 10 s, DSP jitter/shimmer/HNR/RMS, sin transcripción ni persistencia PCM; borra el buffer y conserva solo métricas derivadas.
+- BuzonCentral deja de volcar JSON clínico a Logcat, añade lectura ordenada de eventos cifrados y devuelve el resultado de escritura.
+- OCR queda provisional y solo se guarda tras confirmación explícita; campos no reconocidos son null, nunca cero; no se registra texto OCR en Logcat.
+- PercepcionService persiste métricas derivadas en BuzonCentral, elimina logs de JSON y borra buffers PCM tras analizarlos.
+- VisionCapturer devuelve errores explícitos ante fallos/capturas insuficientes, nunca métricas cero que pudieran parecer medidas válidas.
+- Pendiente: integrar Compose MainActivity, permisos solo al activar cada función, monitorización apagada por defecto y conexión de MedidasRepository/EvaluadorTriaje130.
 
 ## Límites de validación
 
