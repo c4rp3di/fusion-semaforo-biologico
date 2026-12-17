@@ -337,3 +337,11 @@ No se declara resuelto el rendimiento ni se atribuye el cuello de botella a CPU/
 - Por tanto, el proyecto actual no demuestra que la ruta CPU compile dotprod/i8mm; tampoco se debe afirmar que esas instrucciones están ausentes del todo sin revisar el log real del compilador y los flags finales del runner.
 - `GGML_CPU_ALL_VARIANTS` requiere `GGML_BACKEND_DL`; no se activará a ciegas porque el proyecto enlaza llama.cpp estáticamente. Para el Xiaomi 13T Pro se valorará una arquitectura fija compatible solo tras medir CPU y decidir si el APK debe seguir siendo portable a otros ARM64.
 - Esta revisión es de la fuente upstream v1.1.1; no modifica CMake ni el binario.
+
+
+## Runs de instrumentación de benchmark — seguimiento
+
+- Commit `257a205270f84796de403b98a89b133ab3ae446a`; Run #125 (ID `50159534038`): FAILURE en compilación C++. El bloque de nuevas métricas quedó insertado por error junto a las declaraciones globales, provocando `expected unqualified-id` en línea 55 y referencias no declaradas a `g_last_tokens_per_second`. El fallo quedó localizado en el log; no llegó a tests ni gates del APK.
+- Corrección en commit `a5ad42a01a2af6b3038b2ca28630b7a26334a98d`: mover el bloque de métricas al JSON de `nativeDiagnostics()` y distinguir `backend_requested=CPU|Vulkan`. Run #126 (ID `50159633327`): pendiente de resultado.
+- Endurecimiento adicional en commit `4b27a744ee24e6ad72f57e86916c69ee57ba9605`: limpieza de la variable F16 al restablecer configuración y bloqueo de pruebas simultáneas. Run #127 (ID `50159829742`): pendiente de resultado.
+- Ninguno de estos runs ha producido todavía un APK validado. No se debe instalar ni probar el commit fallido #125.
