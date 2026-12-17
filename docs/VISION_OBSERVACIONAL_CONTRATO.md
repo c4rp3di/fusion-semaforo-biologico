@@ -139,6 +139,8 @@ Pruebas unitarias previstas/añadidas:
 
 La compilación CI no sustituye la prueba funcional en Xiaomi 13T Pro ni una validación clínica.
 
+- Run #113 (17-12-2026): SUCCESS. Siete pruebas unitarias, compilación APK y gates zero-network pre/post-build: success. Artefacto SHA-256 `834eeffd2aee37f2fd721d32dffba84ed4937b5791f45e07749ce2228057ac9b`.
+
 ## Validación de implementación
 
 - Commit de implementación: `5a495629fd99037e2cf44d5fc199590048072c20`.

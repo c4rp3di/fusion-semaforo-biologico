@@ -170,3 +170,6 @@ La captura continúa separada de rPPG y de OCR. El contrato completo se document
 
 
 La implementación V1b se integró en el commit `5a495629fd99037e2cf44d5fc199590048072c20`; Run #112 terminó SUCCESS (APK debug, tests unitarios y gates zero-network). La validación en dispositivo sigue pendiente.
+
+
+La guía de captura por zona y el bloqueo de linterna para la zona ocular se integraron en el commit `39d7c97c0a3d5ff3a01362e2de3ad0af2db330d4`; Run #113 terminó SUCCESS (compilación APK, tests unitarios y gates zero-network). La validación funcional en Xiaomi sigue pendiente.

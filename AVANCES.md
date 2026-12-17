@@ -165,4 +165,4 @@
 - La linterna queda deshabilitada para la zona ocular y el método de activación incluye una segunda comprobación, aunque se invoque fuera del botón.
 - La guía de ojo indica iluminación indirecta cómoda y no dirigir linterna/flash al ojo.
 - Se amplían pruebas unitarias para comprobar que las cuatro zonas tienen guía y que solo la zona ocular (además de zonas desconocidas) bloquea la linterna.
-- Cambios agrupados en un único commit; Run CI pendiente. No probado aún en el Xiaomi.
+- Cambios agrupados en un único commit; Run #113 (ID `50041728408`): SUCCESS. Compilación Kotlin, APK debug, siete tests unitarios del contrato visual, gate zero-network pre/post-build, marcado y publicación: success. Artefacto `semaforo-debug-39d7c97c0a3d5ff3a01362e2de3ad0af2db330d4`, 35.227.839 bytes; SHA-256 `834eeffd2aee37f2fd721d32dffba84ed4937b5791f45e07749ce2228057ac9b`. No probado aún en el Xiaomi.
