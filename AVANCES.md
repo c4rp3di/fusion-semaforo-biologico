@@ -65,3 +65,6 @@
 - Añadida pantalla para presión sistólica/diastólica, pulso, frecuencia respiratoria, SpO2, temperatura y glucosa.
 - Permite actualizar los síntomas y anticoagulantes con Sí / No / No lo sé; UNKNOWN se omite y nunca se convierte en falso.
 - Guarda el conjunto como un único lote MANUAL en SQLCipher; campos vacíos no se convierten en cero.
+
+
+- Run #105: fallo de compilación por dos imports en ManualMedidasActivity (rememberSaveable y SemaforoTheme). Causa localizada en el log; corrección puntual preparada para el siguiente run.
