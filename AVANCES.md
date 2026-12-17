@@ -101,7 +101,13 @@
 - Vulkan y capas: se informa compilación, disponibilidad comprobable y número de capas solicitado; las capas realmente descargadas se marcarán como no expuestas por la API pública si no existe confirmación fiable.
 - SHA-256: se guardará el hash realmente verificado en nuevas instalaciones. Para modelos instalados antes de esta mejora, el informe distingue hash esperado de hash verificado no registrado.
 - El botón antiguo queda etiquetado como diagnóstico de la última prueba MedPsy; el nuevo volcado general se integra en Ajustes Compose.
-- Implementación preparada: pendiente revisión de inserciones/diffs, commit agrupado y Run CI.
+- Implementación integrada en el commit `8f9914026a0378ab618a002abfcb462ba8caab1a`; Run #108 detectó un error de compilación Kotlin en la lectura del Sequence. Corrección en `54329e1ba933a1fddff7c24dfac4945ea8f89ec4`.
 
 - Run #108 (ID 50032999200): FAILURE en compileDebugKotlin. Causa única localizada en DiagnosticEventLog.kt:25: takeLast se aplicaba directamente a Sequence, que no ofrece esa operación. No se detectaron errores C++ en el resumen de fallos.
 - Corrección: materializar la secuencia de líneas con toList() antes de takeLast(200). Se agrupa la corrección y el registro del fallo en este commit antes de repetir CI.
+
+
+- Run #109 (ID 50033405822): SUCCESS sobre commit 54329e1ba933a1fddff7c24dfac4945ea8f89ec4. Compilación APK, tests unitarios, gates zero-network pre/post-build, marcado y publicación: success.
+- El informe se genera sin invocar inferencia; el snapshot nativo conserva métricas de la última ejecución tras liberar el motor.
+- Revisión post-CI: se detectó que onResume podía refrescar el estado de pantalla y borrar el texto del informe antes de completar la exportación SAF. Se preserva ahora el texto/estado del diagnóstico al aplicar un nuevo estado del controlador.
+- Pendiente tras la siguiente compilación: prueba real en Xiaomi 13T Pro de generación, copia y guardado TXT; verificar en el informe el estado Vulkan/modelo en el dispositivo. CI verde no sustituye esa comprobación.

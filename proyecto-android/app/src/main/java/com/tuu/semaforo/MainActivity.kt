@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
                         executor.execute {
                             controller.acusarRojo()
                             val nuevo = controller.estadoActual()
-                            runOnUiThread { uiState = nuevo }
+                            runOnUiThread { aplicarEstado(nuevo) }
                         }
                     },
                     onAbrirPrivacidad = {
@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
                             val guardado = controller.guardarOnboarding(fecha, anio, pais, respuestas)
                             val nuevo = if (guardado) controller.estadoActual() else null
                             runOnUiThread {
-                                if (nuevo != null) uiState = nuevo
+                                if (nuevo != null) aplicarEstado(nuevo)
                                 else Toast.makeText(this, "No se pudo guardar el perfil. Revisa los datos.", Toast.LENGTH_LONG).show()
                             }
                         }
@@ -226,11 +226,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun aplicarEstado(nuevo: SemaforoUiState) {
+        val actual = uiState
+        uiState = nuevo.copy(
+            diagnosticoTexto = actual.diagnosticoTexto,
+            diagnosticoGenerando = actual.diagnosticoGenerando
+        )
+    }
+
     private fun actualizarEstado() {
         if (!::controller.isInitialized) return
         executor.execute {
             val nuevo = controller.estadoActual()
-            runOnUiThread { uiState = nuevo }
+            runOnUiThread { aplicarEstado(nuevo) }
         }
     }
 
