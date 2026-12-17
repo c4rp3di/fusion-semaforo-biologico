@@ -11,9 +11,16 @@ object Sanitizador {
 
     data class Resultado(
         val datos: DatosPaciente,
+        /** Todas las medidas válidas, incluidas las no consumidas por el motor. */
+        val medidasValidas: Map<String, Medida>,
+        /** Valores trend_only: nunca entran en el snapshot de triaje. */
         val tendencias: Map<String, Any>,
         val validoHastaMs: Long?,
         val antiguedadMaxMs: Long?,
+        /** Milisegundos desde la última confirmación de fecha/año de nacimiento. */
+        val edadConfirmacionNacimientoMs: Long?,
+        /** edad_confirmacion_anticoagulantes_ms del contrato 1.3.0. */
+        val edadConfirmacionAnticoagulantesMs: Long?,
         val requiereConfirmacionEdad: Boolean,
         val requiereConfirmacionAnticoagulantes: Boolean,
         val descartadas: Map<String, String>
@@ -131,9 +138,12 @@ object Sanitizador {
 
         return Resultado(
             datos = datos,
+            medidasValidas = validas.toMap(),
             tendencias = tendencias,
             validoHastaMs = validoHasta,
             antiguedadMaxMs = antiguedad,
+            edadConfirmacionNacimientoMs = edadAntiguedad,
+            edadConfirmacionAnticoagulantesMs = anticoagAntiguedad,
             requiereConfirmacionEdad = edad == null || edadAntiguedad == null ||
                 edadAntiguedad > CatalogoMedidas.CONFIRMACION_EDAD_MS,
             requiereConfirmacionAnticoagulantes = anticoag?.valor !is Boolean ||

@@ -168,6 +168,46 @@ class TriajeContrato130Test {
         assertEquals("TIPO_INVALIDO", r.descartadas["piel_calidad_foto"])
     }
 
+    @Test fun conserva_medidas_validas_que_no_consumen_las_correlaciones_actuales() {
+        val perclos = m("vision_perclos", 0.4, procedencia = Procedencia.SENSOR_MOVIL)
+        val r = clean("vision_perclos" to perclos)
+        assertEquals(perclos, r.medidasValidas["vision_perclos"])
+        assertNull(r.datos.visionVfc)
+        assertNull(r.validoHastaMs) // No interviene en reglas actuales.
+    }
+
+    @Test fun expone_antiguedad_de_confirmacion_persistente_en_milisegundos() {
+        val r = clean(
+            "toma_anticoagulantes" to m(
+                "toma_anticoagulantes", false,
+                timestamp = now - 31 * CatalogoMedidas.DIA,
+                bootCount = boot - 1, elapsed = null
+            ),
+            "fecha_nacimiento" to m(
+                "fecha_nacimiento", LocalDate.of(1980, 1, 1),
+                timestamp = now - 400 * CatalogoMedidas.DIA,
+                bootCount = boot - 1, elapsed = null
+            )
+        )
+        assertEquals(31 * CatalogoMedidas.DIA, r.edadConfirmacionAnticoagulantesMs)
+        assertEquals(400 * CatalogoMedidas.DIA, r.edadConfirmacionNacimientoMs)
+        assertTrue(r.requiereConfirmacionAnticoagulantes)
+        assertTrue(r.requiereConfirmacionEdad)
+    }
+
+    @Test fun glucosa_ocr_conserva_su_ttl_en_validez_del_nivel_y_dispara_sg006() {
+        val ts = now - 1_000L
+        val medida = m("ocr_glucosa", 53, timestamp = ts,
+            procedencia = Procedencia.DISPOSITIVO_OCR)
+        val r = EvaluadorTriaje130().evaluar(
+            mapOf("ocr_glucosa" to medida), now, elapsedNow, boot,
+            hoy = LocalDate.of(2026, 12, 17)
+        )
+        assertEquals("ROJO", r.triaje.nivelAlerta)
+        assertEquals("SG-006", r.triaje.motivoReglaId)
+        assertEquals(ts + 2 * CatalogoMedidas.HORA, r.sanitizacion.validoHastaMs)
+    }
+
     @Test fun tipo_incorrecto_se_descarta_sin_llegar_al_motor() {
         val r = clean("spo2" to m("spo2", "91"))
         assertNull(r.datos.spo2)
