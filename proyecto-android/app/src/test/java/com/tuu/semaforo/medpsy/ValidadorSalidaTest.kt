@@ -5,7 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Bloque 4.2 B7: validador de salida (B6). */
 class ValidadorSalidaTest {
 
     private val datos = setOf("120", "80", "0.9")
@@ -20,6 +19,20 @@ class ValidadorSalidaTest {
     @Test fun fallback_por_json_invalido() {
         val r = ValidadorSalida.validar("texto sin json", "AMARILLO", datos)
         assertFalse(r.valido); assertEquals("json_no_encontrado", r.motivo)
+    }
+
+    @Test fun think_se_rechaza_antes_de_buscar_el_json_interno() {
+        val salida = "<think>We need JSON: {\"explicacion\": string}</think> respuesta truncada"
+        val r = ValidadorSalida.validar(salida, "VERDE", datos)
+        assertFalse(r.valido)
+        assertEquals("think_tag", r.motivo)
+    }
+
+    @Test fun json_abierto_sin_cierre_se_clasifica_como_truncado() {
+        val salida = "{\"explicacion\":\"No se detectaron señales"
+        val r = ValidadorSalida.validar(salida, "VERDE", datos)
+        assertFalse(r.valido)
+        assertEquals("json_truncado", r.motivo)
     }
 
     @Test fun fallback_por_explicacion_ausente() {

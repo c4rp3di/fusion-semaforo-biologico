@@ -68,3 +68,12 @@
 
 
 - Run #105: fallo de compilación por dos imports en ManualMedidasActivity (rememberSaveable y SemaforoTheme). Causa localizada en el log; corrección puntual preparada para el siguiente run.
+
+## Diagnóstico de dispositivo — MedPsy (17-12-2026)
+
+- Prueba real en Xiaomi 13T Pro: caso sano/VERDE terminó en FALLBACK tras 180.478 ms combinados de carga e inferencia.
+- La salida bruta (1.080 caracteres) comenzaba con `<think>`, razonamiento en inglés, y terminaba sin cerrar el JSON.
+- Hallazgo de parser: se buscaban las primeras/últimas llaves antes de detectar `<think>`; podía interpretar el ejemplo JSON del razonamiento como respuesta final y devolver `explicacion_ausente`.
+- Hallazgo de diagnóstico: `outputLen` medía la longitud del texto de fallback, no la salida del modelo. El tiempo total tampoco separaba carga de inferencia.
+- Corrección preparada: prompt de sistema en español, rechazo explícito de etiquetas `<think>` antes del parseo, clasificación de JSON abierto como truncado y medición separada de carga e inferencia.
+- Pendiente: verificar el run CI y repetir una única prueba controlada en dispositivo. El rendimiento real y el uso efectivo de Vulkan siguen sin estar demostrados por este diagnóstico.

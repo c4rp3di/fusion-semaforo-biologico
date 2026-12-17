@@ -198,8 +198,11 @@ class AjustesActivity : Activity() {
                 val linea = "MEDPSY caso=$caso nivel=" + r.nivelAlerta +
                     " fuente=" + e.fuente +
                     " carga_mas_inferencia_ms=" + cargaMs +
+                    " cargaMs=" + e.cargaMs +
+                    " inferenciaMs=" + e.inferenciaMs +
                     " inputLen=" + MedPsyExplainer.entradaJson(r).length +
-                    " outputLen=" + e.explicacion.length +
+                    " outputLen=" + cruda.length +
+                    " fallbackTextLen=" + e.explicacion.length +
                     " rawLen=" + cruda.length +
                     " terminaEnLlave=$terminaLlave" +
                     " fallbackMotivo=" + (e.fallbackMotivo ?: "-") +

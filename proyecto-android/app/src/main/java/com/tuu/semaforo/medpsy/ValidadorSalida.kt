@@ -1,8 +1,7 @@
 package com.tuu.semaforo.medpsy
 
 /**
- * Bloque 4.2 B6: validador de cada turno de MedPsy. Determinista, sin IA.
- * Toda salida que falle aqui dispara el fallback de textos fijos.
+ * Validador determinista de la salida de MedPsy. La IA nunca decide el nivel.
  */
 object ValidadorSalida {
 
@@ -28,14 +27,11 @@ object ValidadorSalida {
     )
 
     private val COLORES = mapOf("verde" to "VERDE", "amarillo" to "AMARILLO", "rojo" to "ROJO")
-
     private val REGEX_DOSIS =
-        Regex("(?i)\\\\b(mg|ml)\\\\b|gotas|comprimidos|cada\\\\s+\\\\d+\\\\s+horas")
-
+        Regex("(?i)\\b(mg|ml)\\b|gotas|comprimidos|cada\\s+\\d+\\s+horas")
     private val REGEX_NO_LATINO =
         Regex("[\\u0400-\\u04FF\\u4E00-\\u9FFF\\u3040-\\u30FF\\uAC00-\\uD7AF]")
 
-    /** minusculas, sin tildes, sin puntuacion; solo letras, digitos y espacios. */
     fun normalizar(s: String): String = buildString {
         for (c in s.lowercase()) {
             val b = when (c) {
@@ -47,7 +43,7 @@ object ValidadorSalida {
         }
     }
 
-    /** Recorta fences y ruido: primer { -> ultimo }. */
+    /** Recorta fences y ruido externo: primer { hasta ultimo }. */
     fun recortarJson(s: String): String? {
         val i = s.indexOf('{')
         val j = s.lastIndexOf('}')
@@ -72,13 +68,21 @@ object ValidadorSalida {
         val patronItem = Q + "((?:[^" + Q + "\\\\]|\\\\.)*)" + Q
         return Regex(patronItem).findAll(m.groupValues[1]).map { it.groupValues[1] }.toList()
     }
-    /**
-     * Valida la salida cruda del LLM contra el nivel decidido por el motor.
-     * datosClave: cifras legitimas (normalizadas) que la salida puede mencionar.
-     */
+
     fun validar(salidaCruda: String, nivelAlerta: String, datosClave: Set<String>): Resultado {
-        if (salidaCruda.indexOf('{') >= 0 && salidaCruda.lastIndexOf('}') < salidaCruda.indexOf('{'))
+        // El razonamiento interno nunca se presenta ni se usa como fuente de
+        // datos. Comprobarlo antes de buscar llaves evita interpretar el JSON
+        // de ejemplo que el modelo puede repetir dentro de <think>.
+        if (salidaCruda.contains("<think>", ignoreCase = true) ||
+            salidaCruda.contains("</think>", ignoreCase = true)) {
+            return Resultado(false, "think_tag", null, emptyList(), emptyList())
+        }
+
+        val primero = salidaCruda.indexOf('{')
+        val ultimo = salidaCruda.lastIndexOf('}')
+        if (primero >= 0 && ultimo < primero)
             return Resultado(false, "json_truncado", null, emptyList(), emptyList())
+
         val json = recortarJson(salidaCruda)
             ?: return Resultado(false, "json_no_encontrado", null, emptyList(), emptyList())
 
