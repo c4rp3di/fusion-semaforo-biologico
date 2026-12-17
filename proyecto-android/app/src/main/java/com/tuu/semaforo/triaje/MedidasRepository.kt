@@ -46,19 +46,26 @@ object MedidasRepository {
         return BuzonCentral.insertar(context.applicationContext, lote.toString())
     }
 
+    fun guardarMedidas(
+        context: Context,
+        valores: Map<String, Any>,
+        procedencia: Procedencia = Procedencia.MANUAL,
+        fuenteValor: String? = null
+    ): Boolean {
+        if (valores.isEmpty() || valores.keys.any { !CatalogoMedidas.todas.containsKey(it) }) return false
+        val now = System.currentTimeMillis()
+        val lote = crearLote(valores, now, context, procedencia, fuenteValor)
+            .put("modulo", "medidas_lote")
+        return BuzonCentral.insertar(context.applicationContext, lote.toString())
+    }
+
     fun guardarMedida(
         context: Context,
         variable: String,
         valor: Any,
         procedencia: Procedencia,
         fuenteValor: String? = null
-    ): Boolean {
-        if (!CatalogoMedidas.todas.containsKey(variable)) return false
-        val now = System.currentTimeMillis()
-        val lote = crearLote(linkedMapOf(variable to valor), now, context, procedencia, fuenteValor)
-            .put("modulo", "medidas_lote")
-        return BuzonCentral.insertar(context.applicationContext, lote.toString())
-    }
+    ): Boolean = guardarMedidas(context, mapOf(variable to valor), procedencia, fuenteValor)
 
     private fun crearLote(
         medidas: Map<String, Any>,

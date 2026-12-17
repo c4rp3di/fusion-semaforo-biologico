@@ -90,6 +90,7 @@ fun SemaforoApp(
     state: SemaforoUiState,
     onEscanear: () -> Unit,
     onAnalizarVoz: () -> Unit,
+    onIntroducirMedidas: () -> Unit,
     onMonitorizacionChange: (Boolean) -> Unit,
     onInstalarModelo: () -> Unit,
     onAbrirEmergencias: () -> Unit,
@@ -138,7 +139,7 @@ fun SemaforoApp(
                 if (!state.onboardingCompletado) {
                     OnboardingScreen(Modifier.fillMaxSize(), onGuardarOnboarding)
                 } else when (seccion) {
-                    SeccionUi.PANEL -> PanelScreen(state, Modifier.fillMaxSize(), onAnalizarVoz, onAbrirEmergencias)
+                    SeccionUi.PANEL -> PanelScreen(state, Modifier.fillMaxSize(), onAnalizarVoz, onIntroducirMedidas, onAbrirEmergencias)
                     SeccionUi.HISTORIAL -> HistorialScreen(state, Modifier.fillMaxSize(), onExportarPdf, onAbrirEmergencias)
                     SeccionUi.CHAT -> ChatScreen(state, Modifier.fillMaxSize(), onEnviarChat)
                     SeccionUi.AJUSTES -> AjustesScreen(
@@ -174,6 +175,7 @@ private fun PanelScreen(
     state: SemaforoUiState,
     modifier: Modifier,
     onAnalizarVoz: () -> Unit,
+    onIntroducirMedidas: () -> Unit,
     onEmergencias: () -> Unit
 ) {
     LazyColumn(
@@ -189,7 +191,7 @@ private fun PanelScreen(
         item { TarjetaNivel(state) }
         item { CoberturaCard(state) }
         if (state.confirmacionesPendientes.isNotEmpty()) item { ConfirmacionesCard(state.confirmacionesPendientes) }
-        item { AccionesCard(onAnalizarVoz) }
+        item { AccionesCard(onAnalizarVoz, onIntroducirMedidas) }
         item { RecomendacionCard(state.recomendacion) }
         item { TimelineCard(state.eventos.take(4)) }
         item { TendenciasCard(state.tendencias, state.diasConDatos) }
@@ -297,14 +299,17 @@ private fun ConfirmacionesCard(pendientes: List<String>) {
 }
 
 @Composable
-private fun AccionesCard(onAnalizarVoz: () -> Unit) {
+private fun AccionesCard(onAnalizarVoz: () -> Unit, onIntroducirMedidas: () -> Unit) {
     Card {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Añadir información", fontWeight = FontWeight.Bold)
             Button(onClick = onAnalizarVoz, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Text("Analizar mi voz · 10 segundos")
             }
-            Text("La captura solo se inicia cuando tú la solicitas.", style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = onIntroducirMedidas, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                Text("Introducir constantes y síntomas")
+            }
+            Text("Las capturas solo se inician cuando tú las solicitas.", style = MaterialTheme.typography.bodySmall)
         }
     }
 }

@@ -41,6 +41,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".ManualMedidasActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ImportadorOCRActivity"
             android:exported="false" />
 

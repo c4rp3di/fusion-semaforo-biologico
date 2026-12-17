@@ -54,6 +54,14 @@
 - La monitorización queda apagada por defecto y solo se inicia desde Ajustes tras consentimiento y permisos de cámara/micrófono/notificaciones. Si se revoca un permiso, se detiene.
 - El episodio ROJO se actualiza tras la evaluación; el acuse no lo cierra por sí solo.
 - Run #103: success; MainActivity Compose, controlador, permisos bajo demanda y evaluación real compilan y pasan gates.
-- Exportación PDF bajo petición del usuario en preparación: selector SAF, eventos descifrados solo en memoria y archivo local elegido por el usuario.
-- Estado de instalación del modelo conectado a ModelInstaller; el chat sigue deshabilitado hasta implementar y validar su contrato específico.
+- Run #104: success; exportación PDF mediante selector SAF y estado real del modelo conectado a ModelInstaller.
+- El PDF se genera localmente, sin permisos de almacenamiento ni transmisión; incluye eventos y valores que el usuario decide exportar.
+- Chat sigue deshabilitado hasta implementar y validar su contrato específico.
 - Pendiente: tendencias con al menos siete días comparables y validación del flujo completo en dispositivo.
+
+
+## Bloque 5 — entrada manual de constantes (fase en preparación)
+
+- Añadida pantalla para presión sistólica/diastólica, pulso, frecuencia respiratoria, SpO2, temperatura y glucosa.
+- Permite actualizar los síntomas y anticoagulantes con Sí / No / No lo sé; UNKNOWN se omite y nunca se convierte en falso.
+- Guarda el conjunto como un único lote MANUAL en SQLCipher; campos vacíos no se convierten en cero.

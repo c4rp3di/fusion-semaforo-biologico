@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
                     state = uiState,
                     onEscanear = { ejecutarConPermiso("escanear", arrayOf(Manifest.permission.CAMERA)) },
                     onAnalizarVoz = { ejecutarConPermiso("voz", arrayOf(Manifest.permission.RECORD_AUDIO)) },
+                    onIntroducirMedidas = { startActivity(Intent(this, ManualMedidasActivity::class.java)) },
                     onMonitorizacionChange = { activar ->
                         if (activar) {
                             val permisos = mutableListOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
