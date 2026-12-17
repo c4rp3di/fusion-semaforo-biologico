@@ -302,3 +302,16 @@ Implementar instrumentación diagnóstica que permita ejecutar el mismo caso de 
 4. Resto de tareas.
 
 No se declara resuelto el rendimiento ni se atribuye el cuello de botella a CPU/Vulkan, hilos, ISA o shaders hasta tener comparaciones del mismo dispositivo y caso.
+
+
+## Auditoría inicial del bloqueo de rendimiento MedPsy — 17-12-2026 22:xx +0100
+
+- Se verificó el HEAD de main antes de modificar código: `db03578b1890f6fe91bc0f87bb3ed66de1ab676b` (commit documental de auditoría de rendimiento).
+- Ruta real del proyecto Android: `proyecto-android/`; no existe `app/` en la raíz. Los fuentes activos están bajo `proyecto-android/app/src/main/`.
+- Auditoría de `CMakeLists.txt`: llama.cpp v1.1.1, `GGML_VULKAN=ON`, `GGML_NATIVE=OFF`, `GGML_OPENMP=OFF`; no se fija `GGML_CPU_ARM_ARCH` ni se ven opciones explícitas dotprod/i8mm. No cambiar aún: primero medir baseline y revisar las opciones admitidas por la versión fijada.
+- Auditoría de `engine_jni.cpp`: `n_gpu_layers=99`; `n_threads` y `n_threads_batch` se fijan en min(hardware_concurrency, 4), con fallback 2; no es un caso de 1 hilo salvo que el sistema informe un hardware_concurrency anómalo (se añadirá registro del valor efectivo). No existe parámetro para comparar CPU (0 capas) con Vulkan (99) ni 4 frente a 6.
+- La medición actual envuelve toda la llamada a `llama_decode` en un único cronómetro: el primer decode procesa el prompt completo y los siguientes generan un token. No separa prompt-eval, generación ni muestreo. Se requiere instrumentación por fases sin guardar prompt ni salida.
+- El build actual no tiene una opción diagnóstica para alternar `GGML_VK_DISABLE_F16`; se investigará cómo pasar la opción en la versión fijada y si requiere rebuild separado. No se cambiará el comportamiento por defecto sin comparar.
+- La prueba Xiaomi del usuario confirma EOG/130 tokens/validador OK/Vulkan offload; baseline de referencia: carga 4.776 ms, inferencia 138.057 ms, 0,941641 tok/s, prompt 346 tokens. Se repetirá el mismo caso y la misma salida lógica; no se compararán ejecuciones con prompts distintos.
+- Plan acordado: (1) añadir benchmark explícito y seguro para CPU n_gpu_layers=0 frente a Vulkan 99, hilos 4 y 6, orden alternado y mediciones desglosadas; (2) mantener los resultados en diagnóstico técnico sin PII ni datos clínicos; (3) toggle separado para mostrar/exportar salida cruda solo bajo acción explícita del usuario y advertencia, con exclusión por defecto; (4) revisar build ARM y shaders/F16 a partir de evidencia; (5) probar n_ctx 1024 solo como variable aislada si el prompt cabe.
+- No se ha modificado el motor, el modelo, el validador ni los parámetros de producción en esta auditoría. Ningún benchmark CPU/Vulkan nuevo se ha ejecutado aún; requiere APK y dispositivo.
