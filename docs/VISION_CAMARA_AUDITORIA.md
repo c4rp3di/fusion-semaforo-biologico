@@ -167,3 +167,6 @@ La implementación V1a se formaliza como evento técnico versionado. Su módulo 
 El evento se conserva cifrado, pero no se persiste la fotografía. `MedidasRepository` ignora explícitamente este módulo para impedir que se transforme accidentalmente en una `Medida`. No se añade `CAMARA` al enum clínico y no se reutilizan variables de piel/uñas/ojos del contrato 1.3.0.
 
 La captura continúa separada de rPPG y de OCR. El contrato completo se documenta en `docs/VISION_OBSERVACIONAL_CONTRATO.md`. El estado `NO_EVALUABLE` no significa ausencia de lesión ni normalidad.
+
+
+La implementación V1b se integró en el commit `5a495629fd99037e2cf44d5fc199590048072c20`; Run #112 terminó SUCCESS (APK debug, tests unitarios y gates zero-network). La validación en dispositivo sigue pendiente.

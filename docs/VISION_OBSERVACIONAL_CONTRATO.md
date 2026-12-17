@@ -125,3 +125,9 @@ Pruebas unitarias previstas/añadidas:
 - La ausencia de modelo conserva `NO_EVALUABLE`.
 
 La compilación CI no sustituye la prueba funcional en Xiaomi 13T Pro ni una validación clínica.
+
+## Validación de implementación
+
+- Commit de implementación: `5a495629fd99037e2cf44d5fc199590048072c20`.
+- Run #112 (17-12-2026): SUCCESS. Compilación APK, cinco pruebas unitarias, gates zero-network pre/post-build y publicación del artefacto: success.
+- La prueba funcional de cámara/persistencia en Xiaomi y cualquier revisión clínica siguen pendientes.

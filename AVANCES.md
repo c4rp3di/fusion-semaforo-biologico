@@ -151,3 +151,9 @@
 - La zona queda congelada al disparar la captura para evitar que un cambio de selector durante el procesamiento atribuya la foto a otra zona.
 - Añadidas pruebas unitarias de zona, calidad, dimensiones, marcas temporales y estado de abstención.
 - CI de este cambio y prueba funcional en Xiaomi: pendientes. La V1a/1.0.0 no es un analizador médico.
+
+
+- Run #112 (ID `50040166739`): SUCCESS sobre commit `5a495629fd99037e2cf44d5fc199590048072c20`. Compilación Kotlin, APK debug, tests unitarios, gates zero-network pre/post-build, marcado, publicación y limpieza: success.
+- Artefacto: `semaforo-debug-5a495629fd99037e2cf44d5fc199590048072c20`, 35.227.033 bytes; SHA-256 `0998ad86dcd0e14ff41fc7ce1ae5d80449266255632a3c5a8db804a7f743b7e7`.
+- Las cinco pruebas de `ObservacionVisualTest` pasaron dentro del job de tests unitarios.
+- Estado: contrato observacional 1.0.0 implementado y compilado en CI. Pendiente prueba funcional de captura/persistencia en Xiaomi 13T Pro. CI verde no equivale a validación clínica.
