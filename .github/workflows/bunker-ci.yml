@@ -13,6 +13,7 @@ on:
 
 jobs:
   bunker:
+    if: ${{ github.event.head_commit.message != 'ci: [apkrunner-cleanup] remove temporary ApkRunner release' }}
     runs-on: ubuntu-latest
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
@@ -176,3 +177,13 @@ jobs:
         with:
           name: semaforo-debug-${{ github.sha }}
           path: semaforo-debug-*.apk
+
+
+  cleanup_apkrunner_release:
+    if: ${{ github.event_name == 'push' && github.event.head_commit.message == 'ci: [apkrunner-cleanup] remove temporary ApkRunner release' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Retirar Release temporal de ApkRunner
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete apkrunner-53c6966af5b5784fa835d5b1e15a81ac47e37dd2 --yes --cleanup-tag
