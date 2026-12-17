@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
+import android.os.PowerManager
 import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
@@ -26,6 +28,7 @@ import com.tuu.semaforo.triaje.Procedencia
 import java.time.LocalDate
 import com.tuu.semaforo.medpsy.ModelInstaller
 import java.io.File
+import org.json.JSONObject
 
 /**
  * Bloque 4.2 B1 (UI): instalacion del modelo de explicacion MedPsy por SAF.
@@ -43,8 +46,9 @@ class AjustesActivity : Activity() {
     private lateinit var estado: TextView
     private lateinit var progreso: ProgressBar
     private lateinit var boton: Button
-    private val diagnostico = StringBuilder() // log acumulado para copiar (solo debug)
-    private lateinit var mostrarSalidaCruda: CheckBox
+    private val diagnostico = StringBuilder()
+    private lateinit var btnBateria: Button
+    private lateinit var btnCopiar: Button
     private var pruebaEnCurso = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -77,36 +81,32 @@ class AjustesActivity : Activity() {
         salida.textSize = 13f
         cont.addView(salida)
 
-        val btnProbar = Button(this)
-        btnProbar.text = "Probar explicación (caso sepsis de ejemplo)"
-        btnProbar.setOnClickListener { probarExplicacion(salida) }
-        cont.addView(btnProbar)
+        val nota = TextView(this).apply {
+            textSize = 12f
+            text = "Batería automática MedPsy: 5 configuraciones, mismo caso y mismo prompt. Puede tardar varios minutos; mantén el teléfono despierto y evita usarlo durante la prueba."
+        }
+        cont.addView(nota)
 
-        mostrarSalidaCruda = CheckBox(this).apply { text = "Mostrar salida cruda de MedPsy (incluye razonamiento; solo bajo petición)"; isChecked = false }
-        cont.addView(mostrarSalidaCruda)
-        val btnCpu4 = Button(this).apply { text = "Benchmark CPU · 4 hilos"; setOnClickListener { probarExplicacion(salida, gpuLayers = 0, threads = 4) } }; cont.addView(btnCpu4)
-        val btnCpu6 = Button(this).apply { text = "Benchmark CPU · 6 hilos"; setOnClickListener { probarExplicacion(salida, gpuLayers = 0, threads = 6) } }; cont.addView(btnCpu6)
-        val btnVk4 = Button(this).apply { text = "Benchmark Vulkan · 4 hilos"; setOnClickListener { probarExplicacion(salida, gpuLayers = 99, threads = 4) } }; cont.addView(btnVk4)
-        val btnVk6 = Button(this).apply { text = "Benchmark Vulkan · 6 hilos"; setOnClickListener { probarExplicacion(salida, gpuLayers = 99, threads = 6) } }; cont.addView(btnVk6)
-        val btnVkNoF16 = Button(this).apply { text = "Benchmark Vulkan · 4 hilos · F16 desactivado"; setOnClickListener { probarExplicacion(salida, gpuLayers = 99, threads = 4, disableF16 = true) } }; cont.addView(btnVkNoF16)
+        btnBateria = Button(this).apply {
+            text = "Ejecutar batería completa de rendimiento"
+            setOnClickListener { ejecutarBateria(salida) }
+        }
+        cont.addView(btnBateria)
 
-        val btnProbarVerde = Button(this)
-        btnProbarVerde.text = "Probar explicación (caso sano de ejemplo)"
-        btnProbarVerde.setOnClickListener { probarExplicacion(salida, sano = true) }
-        cont.addView(btnProbarVerde)
-
-        val btnDiag = Button(this)
-        btnDiag.text = "Copiar última prueba MedPsy (debug)"
-        btnDiag.setOnClickListener {
-            if (diagnostico.isEmpty()) {
-                Toast.makeText(this, "Sin diagnóstico aún: ejecuta una prueba", Toast.LENGTH_SHORT).show()
-            } else {
-                val cb = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                cb.setPrimaryClip(android.content.ClipData.newPlainText("semaforo-diag", diagnostico.toString()))
-                Toast.makeText(this, "Diagnóstico copiado (" + diagnostico.length + " caracteres)", Toast.LENGTH_SHORT).show()
+        btnCopiar = Button(this).apply {
+            text = "Copiar informe completo"
+            isEnabled = false
+            setOnClickListener {
+                if (diagnostico.isEmpty()) {
+                    Toast.makeText(this@AjustesActivity, "Todavía no hay resultados", Toast.LENGTH_SHORT).show()
+                } else {
+                    val cb = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cb.setPrimaryClip(android.content.ClipData.newPlainText("semaforo-benchmark", diagnostico.toString()))
+                    Toast.makeText(this@AjustesActivity, "Informe copiado (" + diagnostico.length + " caracteres)", Toast.LENGTH_LONG).show()
+                }
             }
         }
-        cont.addView(btnDiag)
+        cont.addView(btnCopiar)
 
         setContentView(android.widget.ScrollView(this).apply { addView(cont) })
         refrescarEstado()
@@ -187,67 +187,137 @@ class AjustesActivity : Activity() {
         return EvaluadorTriaje130().evaluar(medidas, now).triaje
     }
 
-    private fun probarExplicacion(salida: TextView, sano: Boolean = false, gpuLayers: Int = 99, threads: Int = 0, disableF16: Boolean = false) {
-        if (pruebaEnCurso) { Toast.makeText(this, "Ya hay una prueba en curso", Toast.LENGTH_SHORT).show(); return }
+    private data class PerfilBenchmark(
+        val nombre: String,
+        val gpuLayers: Int,
+        val threads: Int,
+        val disableF16: Boolean = false
+    )
+
+    /**
+     * Ejecuta la matriz completa en serie. Cada inferencia crea y libera el
+     * motor, por lo que la configuración JNI se aplica antes de cada carga.
+     * El prompt/caso ResultadoTriaje se construye una sola vez y se reutiliza.
+     */
+    private fun ejecutarBateria(salida: TextView) {
+        if (pruebaEnCurso) return
         if (!ModelInstaller.modeloInstalado(this)) {
             Toast.makeText(this, TextosFijos.BANNER_SIN_MODELO, Toast.LENGTH_LONG).show()
             return
         }
+
+        val perfiles = listOf(
+            PerfilBenchmark("CPU_4_HILOS", 0, 4),
+            PerfilBenchmark("VULKAN_4_HILOS", 99, 4),
+            PerfilBenchmark("CPU_6_HILOS", 0, 6),
+            PerfilBenchmark("VULKAN_6_HILOS", 99, 6),
+            PerfilBenchmark("VULKAN_4_HILOS_F16_OFF", 99, 4, true)
+        )
         pruebaEnCurso = true
-        salida.text = "Textos fijos:\n" + TextosFijos.DISCLAIMER + "\nEjecutando MedPsy…"
-        val debug = (applicationInfo.flags and
-            android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        val caso = if (sano) "sano" else "sepsis"
-        val incluirCruda = mostrarSalidaCruda.isChecked
+        btnBateria.isEnabled = false
+        btnCopiar.isEnabled = false
+        diagnostico.setLength(0)
+        salida.text = "Preparando batería de 5 pruebas…\nNo cierres la aplicación ni cambies de pantalla."
+
         Thread {
-            NativeIA.configureBenchmark(gpuLayers, threads, 2048, disableF16)
-            val r = casoEjemplo(sano)
-            val fijos = TextosFijos.texto(r.nivelAlerta)
-            val t0 = SystemClock.elapsedRealtime()
-            val e = MedPsyExplainer().explicar(
-                ModelInstaller.rutaModelo(this), r, emptySet())
-            val cargaMs = SystemClock.elapsedRealtime() - t0
-            val cruda = e.salidaCruda ?: ""
-            val nativeSnapshot = NativeIA.diagnosticoNativo()
-            NativeIA.configureBenchmark(99, 0, 2048, false)
-            if (debug) {
-                val terminaLlave = cruda.trimEnd().endsWith("}")
-                val linea = "MEDPSY caso=$caso nivel=" + r.nivelAlerta +
-                    " fuente=" + e.fuente +
-                    " carga_mas_inferencia_ms=" + cargaMs +
-                    " cargaMs=" + e.cargaMs +
-                    " inferenciaMs=" + e.inferenciaMs +
-                    " inputLen=" + MedPsyExplainer.entradaJson(r).length +
-                    " outputLen=" + cruda.length +
-                    " fallbackTextLen=" + e.explicacion.length +
-                    " rawLen=" + cruda.length +
-                    " terminaEnLlave=$terminaLlave" +
-                    " fallbackMotivo=" + (e.fallbackMotivo ?: "-") +
-                    " contieneThinkTag=" + cruda.contains("<think>") +
-                    " benchmarkGpuLayers=$gpuLayers benchmarkThreads=$threads context=2048 disableF16=$disableF16"
-                Log.d("Semaforo", linea)
-                diagnostico.append(linea).append('\n')
-                diagnostico.append("NATIVE_DIAGNOSTICS ").append(nativeSnapshot).append('\n')
-                if (incluirCruda && cruda.isNotEmpty()) diagnostico.append("MEDPSY_RAW caso=$caso: ").append(cruda).append('\n')
-            }
-            if (incluirCruda && cruda.isNotEmpty()) {
-                hiloPrincipal.post {
-                    val caja = TextView(this@AjustesActivity).apply { textSize = 11f; setTextIsSelectable(true); text = "Salida cruda de MedPsy (puede contener razonamiento interno):\\n\\n" + cruda }
-                    val scroll = android.widget.ScrollView(this@AjustesActivity); scroll.addView(caja)
-                    android.app.AlertDialog.Builder(this@AjustesActivity).setTitle("Salida cruda — revisión manual").setView(scroll).setPositiveButton("Cerrar", null).show()
+            val inicioTotal = SystemClock.elapsedRealtime()
+            val informe = StringBuilder()
+            val power = getSystemService(POWER_SERVICE) as PowerManager
+            val caso = casoEjemplo(false) // mismo ResultadoTriaje para las cinco inferencias
+            informe.append("SEMAFORO_BIOLOGICO_MEDPSY_BENCHMARK_V1\n")
+            informe.append("fecha_epoch_ms=").append(System.currentTimeMillis()).append('\n')
+            informe.append("modelo=").append(MedPsyExplainer.MODELO).append('\n')
+            informe.append("modelo_sha256_esperado=").append(MedPsyExplainer.SHA256_ESPERADO).append('\n')
+            informe.append("dispositivo=").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n')
+            informe.append("android_api=").append(Build.VERSION.SDK_INT).append('\n')
+            informe.append("caso_prueba=sepsis_ejemplo_sintetico; mismo ResultadoTriaje y prompt en las cinco ejecuciones\n")
+            informe.append("contexto=2048; max_tokens=").append(MedPsyExplainer.N_PREDICT_EXPLICADOR).append("; muestreo=greedy\n")
+            informe.append("nota=No se incluyen medidas, prompt, respuesta cruda ni historial clinico.\n\n")
+
+            try {
+                perfiles.forEachIndexed { index, perfil ->
+                    val thermal = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) power.currentThermalStatus else -1
+                    if (thermal >= PowerManager.THERMAL_STATUS_SEVERE) {
+                        informe.append("PERFIL ").append(perfil.nombre)
+                            .append("\nESTADO=OMITIDO_THERMAL_SEVERE; thermal_status=").append(thermal).append("\n\n")
+                        return@forEachIndexed
+                    }
+                    if (index > 0) {
+                        // Pausa breve para reducir contaminación térmica entre perfiles.
+                        SystemClock.sleep(5000)
+                    }
+                    hiloPrincipal.post {
+                        salida.text = "Prueba " + (index + 1) + "/" + perfiles.size +
+                            ": " + perfil.nombre + "\nTemperatura Android (estado térmico): " + thermal +
+                            "\nNo cierres la aplicación."
+                    }
+
+                    val inicioPerfil = SystemClock.elapsedRealtime()
+                    informe.append("PERFIL ").append(perfil.nombre).append('\n')
+                    informe.append("backend_solicitado=").append(if (perfil.gpuLayers == 0) "CPU" else "Vulkan")
+                        .append("; gpu_layers_solicitadas=").append(perfil.gpuLayers)
+                        .append("; hilos_solicitados=").append(perfil.threads)
+                        .append("; f16_desactivado=").append(perfil.disableF16).append('\n')
+                    informe.append("thermal_status_inicio=").append(thermal).append('\n')
+
+                    try {
+                        NativeIA.configureBenchmark(perfil.gpuLayers, perfil.threads, 2048, perfil.disableF16)
+                        val e = MedPsyExplainer().explicar(ModelInstaller.rutaModelo(this), caso, emptySet())
+                        val wallMs = SystemClock.elapsedRealtime() - inicioPerfil
+                        val snapshot = NativeIA.diagnosticoNativo()
+                        val native = try { JSONObject(snapshot) } catch (_: Exception) { JSONObject() }
+                        val gen = native.optJSONObject("last_generation") ?: JSONObject()
+
+                        informe.append("estado=COMPLETADO\n")
+                        informe.append("fuente=").append(e.fuente)
+                            .append("; fallback_motivo=").append(e.fallbackMotivo ?: "NINGUNO").append('\n')
+                        informe.append("wall_ms=").append(wallMs)
+                            .append("; carga_ms=").append(e.cargaMs)
+                            .append("; inferencia_ms=").append(e.inferenciaMs).append('\n')
+                        informe.append("finish_reason=").append(gen.optString("finish_reason", "NO_DISPONIBLE"))
+                            .append("; last_error=").append(gen.optString("last_error", "NO_DISPONIBLE")).append('\n')
+                        informe.append("prompt_tokens=").append(gen.optInt("prompt_tokens", -1))
+                            .append("; generated_tokens=").append(gen.optInt("generated_tokens", -1))
+                            .append("; effective_threads=").append(gen.optInt("effective_threads", -1)).append('\n')
+                        informe.append("prompt_eval_ms=").append(gen.optDouble("prompt_eval_ms", -1.0))
+                            .append("; generation_compute_ms=").append(gen.optDouble("generation_compute_ms", -1.0))
+                            .append("; sampling_ms=").append(gen.optDouble("sampling_ms", -1.0))
+                            .append("; tokens_per_second=").append(gen.optDouble("tokens_per_second", -1.0)).append('\n')
+                        informe.append("gpu_layers_confirmed=").append(native.optString("gpu_layers_confirmed", "NO_DISPONIBLE"))
+                            .append("; gpu_layers_offloaded=").append(native.optInt("gpu_layers_offloaded", -1))
+                            .append("; gpu_layers_total_reported=").append(native.optInt("gpu_layers_total_reported", -1)).append('\n')
+                        informe.append("vulkan_compiled=").append(native.optBoolean("vulkan_compiled", false))
+                            .append("; vulkan_available=").append(native.optBoolean("vulkan_available", false))
+                            .append("; vulkan_model_buffer_seen=").append(native.optBoolean("vulkan_model_buffer_seen", false)).append('\n')
+                        informe.append("native_snapshot=").append(snapshot).append('\n')
+                    } catch (t: Throwable) {
+                        informe.append("estado=ERROR; tipo=").append(t.javaClass.simpleName)
+                            .append("; mensaje=").append(t.message ?: "sin detalle").append('\n')
+                        try { NativeIA.freeEngine() } catch (_: Throwable) { }
+                    }
+                    informe.append('\n')
                 }
+            } catch (t: Throwable) {
+                informe.append("\nERROR_GENERAL=").append(t.javaClass.simpleName)
+                    .append("; mensaje=").append(t.message ?: "sin detalle").append('\n')
+            } finally {
+                // Restaurar siempre el perfil de producción y liberar recursos.
+                try { NativeIA.freeEngine() } catch (_: Throwable) { }
+                NativeIA.configureBenchmark(99, 0, 2048, false)
             }
+
+            informe.append("duracion_total_ms=").append(SystemClock.elapsedRealtime() - inicioTotal).append('\n')
+            informe.append("FIN_INFORME\n")
+            val textoFinal = informe.toString()
             hiloPrincipal.post {
-                salida.text =
-                    "Nivel (motor, inmutable): " + r.nivelAlerta + "\n" +
-                    "Textos fijos:\n" + fijos + "\n\n" +
-                    "Fuente: " + e.fuente + "\n" +
-                    "Explicación:\n" + e.explicacion +
-                    (if (e.recomendaciones.isEmpty()) "" else "\n\nRecomendaciones:\n- " +
-                        e.recomendaciones.joinToString("\n- ")) +
-                    "\n\nDiagnóstico nativo:\n" + nativeSnapshot + "\n\n" + TextosFijos.DISCLAIMER
+                diagnostico.append(textoFinal)
+                salida.text = textoFinal
+                btnCopiar.isEnabled = diagnostico.isNotEmpty()
+                btnBateria.isEnabled = true
                 pruebaEnCurso = false
+                Toast.makeText(this, "Batería terminada. Ya puedes copiar el informe.", Toast.LENGTH_LONG).show()
             }
         }.start()
     }
+}
 }
