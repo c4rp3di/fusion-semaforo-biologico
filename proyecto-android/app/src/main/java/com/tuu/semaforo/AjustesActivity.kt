@@ -9,6 +9,7 @@ import android.os.PowerManager
 import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
@@ -215,6 +216,9 @@ class AjustesActivity : Activity() {
             PerfilBenchmark("VULKAN_4_HILOS_F16_OFF", 99, 4, true)
         )
         pruebaEnCurso = true
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        progreso.max = perfiles.size
+        progreso.progress = 0
         btnBateria.isEnabled = false
         btnCopiar.isEnabled = false
         diagnostico.setLength(0)
@@ -249,6 +253,7 @@ class AjustesActivity : Activity() {
                         SystemClock.sleep(5000)
                     }
                     hiloPrincipal.post {
+                        progreso.progress = index + 1
                         salida.text = "Prueba " + (index + 1) + "/" + perfiles.size +
                             ": " + perfil.nombre + "\nTemperatura Android (estado térmico): " + thermal +
                             "\nNo cierres la aplicación."
@@ -309,7 +314,7 @@ class AjustesActivity : Activity() {
             } finally {
                 // Restaurar siempre el perfil de producción y liberar recursos.
                 try { NativeIA.freeEngine() } catch (_: Throwable) { }
-                NativeIA.configureBenchmark(99, 0, 2048, false)
+                try { NativeIA.configureBenchmark(99, 0, 2048, false) } catch (_: Throwable) { }
             }
 
             informe.append("RESUMEN_VELOCIDAD_TOKENS_S\n")
@@ -330,6 +335,7 @@ class AjustesActivity : Activity() {
                 salida.text = textoFinal
                 btnCopiar.isEnabled = diagnostico.isNotEmpty()
                 btnBateria.isEnabled = true
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 pruebaEnCurso = false
                 Toast.makeText(this, "Batería terminada. Ya puedes copiar el informe.", Toast.LENGTH_LONG).show()
             }
