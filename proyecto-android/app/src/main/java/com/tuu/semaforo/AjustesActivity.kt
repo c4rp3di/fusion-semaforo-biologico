@@ -45,6 +45,7 @@ class AjustesActivity : Activity() {
     private lateinit var boton: Button
     private val diagnostico = StringBuilder() // log acumulado para copiar (solo debug)
     private lateinit var mostrarSalidaCruda: CheckBox
+    private var pruebaEnCurso = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -187,6 +188,7 @@ class AjustesActivity : Activity() {
     }
 
     private fun probarExplicacion(salida: TextView, sano: Boolean = false, gpuLayers: Int = 99, threads: Int = 0, disableF16: Boolean = false) {
+        if (pruebaEnCurso) { Toast.makeText(this, "Ya hay una prueba en curso", Toast.LENGTH_SHORT).show(); return }
         if (!ModelInstaller.modeloInstalado(this)) {
             Toast.makeText(this, TextosFijos.BANNER_SIN_MODELO, Toast.LENGTH_LONG).show()
             return
@@ -243,6 +245,7 @@ class AjustesActivity : Activity() {
                     (if (e.recomendaciones.isEmpty()) "" else "\n\nRecomendaciones:\n- " +
                         e.recomendaciones.joinToString("\n- ")) +
                     "\n\nDiagnóstico nativo:\n" + nativeSnapshot + "\n\n" + TextosFijos.DISCLAIMER
+                pruebaEnCurso = false
             }
         }.start()
     }

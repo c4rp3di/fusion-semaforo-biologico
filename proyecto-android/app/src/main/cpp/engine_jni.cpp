@@ -94,6 +94,8 @@ Java_com_tuu_semaforo_NativeIA_configureBenchmark(JNIEnv *, jobject, jint gpu_la
     g_bench_threads = std::max(0, std::min(8, static_cast<int>(threads)));
     g_bench_context = std::max(512, std::min(4096, static_cast<int>(context_size)));
     g_bench_disable_f16 = disable_f16 == JNI_TRUE;
+    if (g_bench_disable_f16 && g_bench_gpu_layers > 0) setenv("GGML_VK_DISABLE_F16", "1", 1);
+    else unsetenv("GGML_VK_DISABLE_F16");
 }
 
 extern "C" JNIEXPORT jboolean JNICALL

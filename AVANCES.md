@@ -325,3 +325,7 @@ No se declara resuelto el rendimiento ni se atribuye el cuello de botella a CPU/
 - La salida cruda deja de volcarse automáticamente a Logcat/diagnóstico; solo se muestra o copia si el usuario activa expresamente el toggle, desactivado por defecto.
 - El perfil normal se restablece tras cada ejecución. El snapshot técnico conserva la configuración y métricas de la última generación.
 - Estado: cambio pendiente de CI y prueba real en Xiaomi. No hay resultados nuevos ni se ha cambiado el perfil normal.
+
+
+- Revisión inmediata del diff: se corrigió la ubicación de los campos nuevos dentro del JSON de diagnóstico nativo (no en el bloque de variables globales); `backend_requested` ahora distingue CPU/Vulkan. El setter aplica y limpia `GGML_VK_DISABLE_F16` antes de la inicialización del backend.
+- Se bloquea el lanzamiento de pruebas simultáneas desde Ajustes para evitar carreras sobre la configuración global del JNI. Pendiente verificar compilación en CI.
