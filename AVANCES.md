@@ -361,3 +361,16 @@ No se declara resuelto el rendimiento ni se atribuye el cuello de botella a CPU/
 - Run #128 (ID `50160592566`), commit `51278a7b417f6898187431c67cfd838e3cea638e`: SUCCESS verificado en GitHub. Todos los pasos aplicables completados correctamente: gates zero-network pre/post-build, compilación C++/Kotlin, APK debug, suite completa de tests, marcado y publicación.
 - Artefacto: `semaforo-debug-51278a7b417f6898187431c67cfd838e3cea638e`; 35.229.025 bytes; SHA-256 `f1d2143f0f43f152a6cd0e207d7fd146b94a52614a79bb3115baf58d5661e955`.
 - Esta versión corrige la activación del guard de pruebas simultáneas y hace desplazable la pantalla de Ajustes. CI verde no equivale a prueba en Xiaomi. Próximo paso: batería comparativa CPU/Vulkan en el dispositivo y recogida de métricas por configuración.
+
+
+
+## Batería automática de rendimiento MedPsy — 17-12-2026
+
+- El usuario propuso sustituir los cinco botones de benchmark por una sola acción que ejecute todas las configuraciones y produzca un informe copiable. Se acepta como criterio de UX para experimentos acotados.
+- En Ajustes se sustituyen los controles manuales CPU 4/6, Vulkan 4/6 y Vulkan F16 OFF por un único botón «Ejecutar batería completa de rendimiento» y una acción «Copiar informe completo» que se habilita al finalizar.
+- Orden de ejecución alternado para reducir sesgo por orden: CPU 4, Vulkan 4, CPU 6, Vulkan 6, Vulkan 4 con F16 desactivado. Se reutiliza el mismo ResultadoTriaje sintético y el mismo prompt para las cinco configuraciones; contexto 2048 y greedy sin modificar los defaults de producción.
+- Cada perfil inicializa/libera el motor y registra backend solicitado, capas GPU confirmadas/no observadas, hilos efectivos, carga, inferencia, prompt-eval, generación, sampling, tokens/s, finish reason, errores, fallback, snapshot nativo y estado térmico Android al inicio/fin. Pausa de 5 s entre perfiles; los perfiles restantes se omiten si Android informa estado térmico SEVERE o superior.
+- El informe excluye salida cruda, prompt y medidas clínicas. Incluye ranking de tokens/s y mejor medición; copia íntegra mediante portapapeles. El botón queda bloqueado durante la batería para evitar ejecuciones simultáneas. Se restablece el perfil normal 99/0/2048/F16 normal y se libera el motor en finally.
+- Commits de implementación en main: `69d9e30a9887eac078491954364322f2a1c4c758` (primera integración), `e5af78f8f3edef051dccb6d11448dd5715959ccc` (resumen comparativo/estado térmico) y `4a11480a8bd1ac00380be492eeb261a7f5ac2ab2` (corrección de cierre de clase detectada en revisión estática).
+- Estado al registrar: pendiente de verificar el run CI asociado al último commit y de prueba real en Xiaomi 13T Pro. No instalar hasta confirmar CI verde. CI no demuestra rendimiento en dispositivo.
+- Nota de ejecución: las cinco inferencias pueden tardar muchos minutos porque cada perfil vuelve a cargar el GGUF y el caso de referencia ha tardado ~138 s en Vulkan. Mantener el teléfono despierto y no usar otras funciones durante el benchmark. La lectura térmica es el estado térmico global de Android, no una temperatura exacta del chip.
