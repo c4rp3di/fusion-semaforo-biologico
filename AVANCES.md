@@ -116,3 +116,17 @@
 - Run #110 (ID 50034624353): SUCCESS sobre commit e1f7944e4bae8f66b8bfa1c543b14e0b7c521223. APK debug, tests unitarios, gates zero-network pre/post-build, marcado de commit y publicación: success.
 - La corrección de conservación del informe al volver de SAF está compilada y cubierta por CI; falta validarla en el dispositivo con una exportación real.
 - Estado de la función: implementada en código y CI verde. Validación en Xiaomi pendiente. No afirmar que Vulkan descarga capas reales: la API pública consultada no expone ese dato.
+
+
+## Auditoría de cámara y visión — 17-12-2026
+
+- Se inspeccionó el estado real de `main`: ya existían CameraX, `VisionScannerActivity`, `VisionCapturer`, `OjoClinicoModel` y persistencia SQLCipher.
+- El FAB principal sigue abriendo `ImportadorOCRActivity`; el escáner visual está declarado en el manifiesto pero no conectado a la navegación Compose.
+- El árbol de assets no contiene `ojo_clinico_v0.tflite`; por tanto, el clasificador no está disponible en esta compilación. No se debe presentar la salida provisional como resultado médico.
+- Hallazgo de seguridad semántica: el clasificador genérico asignaría la puntuación máxima de clase a `riesgo_maligno`, aunque no es una probabilidad clínica calibrada y el mismo clasificador se usa para zonas distintas.
+- La calidad de imagen se calcula pero no bloquea la clasificación. El evento visual carece de metadatos temporales/procedencia del contrato y no se transforma en `Medida`.
+- `Procedencia` no incluye CAMARA. No reutilizar OCR ni SENSOR_MOVIL; requiere extensión coordinada del contrato.
+- `VisionCapturer` es un prototipo separado de visión pasiva basado en luminancia, sin detección facial/ocular fiable; no presentarlo como medición clínica validada.
+- Informe completo: `docs/VISION_CAMARA_AUDITORIA.md`.
+- Decisión: no activar ni ampliar el clasificador actual. Próxima fase V1: conectar una entrada de cámara separada del OCR, captura bajo demanda, guía por zona, control de calidad y abstención explícita; conservar el OCR actual intacto. Después, contrato visual versionado y seguimiento descriptivo de piel/uñas/ojos/boca/heridas.
+- Esta auditoría es estática; no se modificó código ejecutable ni se lanzó CI. No equivale a prueba en el Xiaomi ni validación clínica.
