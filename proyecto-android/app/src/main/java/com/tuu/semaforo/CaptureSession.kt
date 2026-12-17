@@ -1,37 +1,53 @@
 package com.tuu.semaforo
 
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicBoolean
 
 /** Sesión cancelable compartida por el servicio y los motores de captura. */
 class CaptureSession {
     private class Entrada(private val accion: () -> Unit) {
-        private val ejecutada = AtomicBoolean(false)
-        fun ejecutar() { if (ejecutada.compareAndSet(false, true)) runCatching { accion() } }
-        fun desactivar() { ejecutada.set(true) }
+        private var ejecutada = false
+        @Synchronized fun ejecutar() {
+            if (ejecutada) return
+            ejecutada = true
+            runCatching { accion() }
+        }
+        @Synchronized fun desactivar() { ejecutada = true }
     }
 
-    private val canceladaInterna = AtomicBoolean(false)
+    private val lock = Any()
+    @Volatile private var canceladaInterna = false
     private val acciones = CopyOnWriteArrayList<Entrada>()
-    val cancelada: Boolean get() = canceladaInterna.get()
+    val cancelada: Boolean get() = canceladaInterna
 
     fun alCancelar(accion: () -> Unit): AutoCloseable {
         val entrada = Entrada(accion)
-        if (cancelada) {
-            entrada.ejecutar()
-        } else {
-            acciones.add(entrada)
-            if (cancelada && acciones.remove(entrada)) entrada.ejecutar()
+        val ejecutarAhora = synchronized(lock) {
+            if (canceladaInterna) true else {
+                acciones.add(entrada)
+                false
+            }
         }
+        if (ejecutarAhora) entrada.ejecutar()
         return AutoCloseable {
-            acciones.remove(entrada)
+            synchronized(lock) { acciones.remove(entrada) }
             entrada.desactivar()
         }
     }
 
+    /** Ejecuta una operación indivisible respecto a cancelar(). */
+    fun ejecutarSiActiva(accion: () -> Unit): Boolean = synchronized(lock) {
+        if (canceladaInterna) false else {
+            accion()
+            true
+        }
+    }
+
     fun cancelar() {
-        if (!canceladaInterna.compareAndSet(false, true)) return
-        acciones.forEach { it.ejecutar() }
-        acciones.clear()
+        val pendientes = synchronized(lock) {
+            if (canceladaInterna) return
+            canceladaInterna = true
+            acciones.toList().also { acciones.clear() }
+        }
+        pendientes.forEach { it.ejecutar() }
     }
 }

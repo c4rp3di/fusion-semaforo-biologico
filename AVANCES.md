@@ -205,3 +205,13 @@
 - La notificación pasa a IMPORTANCE_LOW para seguir siendo visible como notificación FGS sin sonido; conserva el gesto de deslizar y acción explícita de detener.
 - Se añaden pruebas unitarias puras para cancelación idempotente, registro tardío y liberación de callbacks.
 - Pendiente: revisar diff, ejecutar CI y verificar logs del run. La política de frecuencia de ACTION_USER_PRESENT y la semántica de señales visuales quedan fuera de este cambio.
+
+
+## Corrección de Run #116 y refuerzo de cancelación — en preparación
+
+- Se elimina el cierre duplicado del hilo nocturno que bloqueó compileDebugKotlin en Run #116.
+- CaptureSession añade una sección crítica ejecutarSiActiva: una inserción en BuzonCentral que ya empezó termina antes de que cancelar() retorne; una inserción pendiente queda bloqueada después de cancelar.
+- PercepcionService sincroniza creación/finalización de sesiones con el ciclo de vida del servicio y pasa la sesión a cada escritura derivada.
+- Workflow bunker-ci pasa de ejecutar solo tests *Triaje* a ejecutar la suite completa testDebugUnitTest, incluyendo CaptureSessionTest.
+- Se amplían pruebas de la sesión para operaciones permitidas antes de cancelar y bloqueadas después.
+- Pendiente: revisar diff y ejecutar Run #117.

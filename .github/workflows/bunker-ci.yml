@@ -103,9 +103,9 @@ jobs:
           gradle -p proyecto-android assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
           exit ${PIPESTATUS[0]}
 
-      - name: Tests unitarios (motor de triaje)
+      - name: Tests unitarios (suite completa)
         run: |
-          gradle -p proyecto-android testDebugUnitTest --tests "*Triaje*" --no-daemon --stacktrace 2>&1 | tee tests.log
+          gradle -p proyecto-android testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee tests.log
           exit ${PIPESTATUS[0]}
 
       - name: Diagnostico de tests (solo si falla)

@@ -37,6 +37,7 @@ class PercepcionService : LifecycleService() {
 
     @Volatile private var corriendo = true
     private val capturaEnCurso = AtomicBoolean(false)
+    private val lifecycleLock = Any()
     private val sesionActiva = AtomicReference<CaptureSession?>(null)
     private var receptorTrigger: BroadcastReceiver? = null
     private var receptorParada: BroadcastReceiver? = null
@@ -54,8 +55,11 @@ class PercepcionService : LifecycleService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
-        corriendo = false
-        sesionActiva.getAndSet(null)?.cancelar()
+        val sesion = synchronized(lifecycleLock) {
+            corriendo = false
+            sesionActiva.getAndSet(null)
+        }
+        sesion?.cancelar()
         hiloTrigger?.interrupt()
         hiloNoche?.interrupt()
         receptorTrigger?.let { runCatching { unregisterReceiver(it) } }
@@ -111,22 +115,23 @@ class PercepcionService : LifecycleService() {
     }
 
     private fun iniciarCapturaDesbloqueo() {
-        if (!corriendo || !capturaEnCurso.compareAndSet(false, true)) return
-        val sesion = CaptureSession()
-        sesionActiva.set(sesion)
+        val sesion = synchronized(lifecycleLock) {
+            if (!corriendo || !capturaEnCurso.compareAndSet(false, true)) return
+            CaptureSession().also { sesionActiva.set(it) }
+        }
         val worker = Thread({
             try {
                 val pcm = AudioCapturer.grabar(applicationContext, 5000, sesion)
                 if (pcm != null) {
                     try {
-                        if (!sesion.cancelada && corriendo) guardarEvento("voz", NativeIA.analizarAudio(pcm), 5000)
+                        if (!sesion.cancelada && corriendo) guardarEvento("voz", NativeIA.analizarAudio(pcm), 5000, sesion)
                     } finally { pcm.fill(0) }
                 }
                 if (!sesion.cancelada && corriendo) {
                     val latch = CountDownLatch(1)
                     VisionCapturer.capturar(this, applicationContext, 5000, sesion) { json ->
                         try {
-                            if (!sesion.cancelada && corriendo) guardarEvento("vision", json, 5000)
+                            if (!sesion.cancelada && corriendo) guardarEvento("vision", json, 5000, sesion)
                         } finally { latch.countDown() }
                     }
                     if (!latch.await(8, TimeUnit.SECONDS)) sesion.cancelar()
@@ -145,8 +150,10 @@ class PercepcionService : LifecycleService() {
     }
 
     private fun finalizarSesion(sesion: CaptureSession) {
-        sesionActiva.compareAndSet(sesion, null)
-        capturaEnCurso.set(false)
+        synchronized(lifecycleLock) {
+            sesionActiva.compareAndSet(sesion, null)
+            capturaEnCurso.set(false)
+        }
         if (hiloTrigger === Thread.currentThread()) hiloTrigger = null
     }
 
@@ -157,21 +164,31 @@ class PercepcionService : LifecycleService() {
     }
 
     /** Persiste solo métricas derivadas; nunca buffers PCM ni JSON clínico en Logcat. */
-    private fun guardarEvento(modulo: String, json: String, duracionMs: Int) {
-        if (!corriendo) return
+    private fun guardarEvento(
+        modulo: String,
+        json: String,
+        duracionMs: Int,
+        sesion: CaptureSession
+    ) {
         val datos = try { JSONObject(json) } catch (_: Exception) { return }
         if (datos.has("error")) return
-        val bootCount = try { Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT) }
-            catch (_: Exception) { null }
-        val evento = JSONObject()
-            .put("modulo", modulo)
-            .put("timestampMs", System.currentTimeMillis())
-            .put("elapsedRealtimeMs", SystemClock.elapsedRealtime())
-            .put("bootCount", bootCount ?: JSONObject.NULL)
-            .put("procedencia", "SENSOR_MOVIL")
-            .put("duracionMs", duracionMs)
-            .put("datos", datos)
-        BuzonCentral.insertar(applicationContext, evento.toString())
+        // La inserción queda protegida respecto a cancelar(): al detener,
+        // ninguna escritura pendiente puede comenzar después de la parada.
+        sesion.ejecutarSiActiva {
+            if (corriendo) {
+                val bootCount = try { Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT) }
+                    catch (_: Exception) { null }
+                val evento = JSONObject()
+                    .put("modulo", modulo)
+                    .put("timestampMs", System.currentTimeMillis())
+                    .put("elapsedRealtimeMs", SystemClock.elapsedRealtime())
+                    .put("bootCount", bootCount ?: JSONObject.NULL)
+                    .put("procedencia", "SENSOR_MOVIL")
+                    .put("duracionMs", duracionMs)
+                    .put("datos", datos)
+                BuzonCentral.insertar(applicationContext, evento.toString())
+            }
+        }
     }
 
     private fun motorNocturno(): Thread = Thread({
@@ -198,15 +215,16 @@ class PercepcionService : LifecycleService() {
     }, "Semaforo-Monitor-Nocturno")
 
     private fun capturarMuestraNocturna() {
-        if (!corriendo || !capturaEnCurso.compareAndSet(false, true)) return
-        val sesion = CaptureSession()
-        sesionActiva.set(sesion)
+        val sesion = synchronized(lifecycleLock) {
+            if (!corriendo || !capturaEnCurso.compareAndSet(false, true)) return
+            CaptureSession().also { sesionActiva.set(it) }
+        }
         try {
             val pcm = AudioCapturer.grabar(applicationContext, 10000, sesion)
             if (pcm != null) {
                 try {
                     if (!sesion.cancelada && corriendo && AudioCapturer.rms(pcm) > UMBRAL_RONQUIDO) {
-                        guardarEvento("voz_nocturna", NativeIA.analizarAudio(pcm), 10000)
+                        guardarEvento("voz_nocturna", NativeIA.analizarAudio(pcm), 10000, sesion)
                     }
                 } finally { pcm.fill(0) }
             }
@@ -260,4 +278,3 @@ class PercepcionService : LifecycleService() {
             return varianza < 0.05
         }
     }
-}, "Semaforo-Monitor-Nocturno")

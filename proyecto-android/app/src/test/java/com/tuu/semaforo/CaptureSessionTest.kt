@@ -34,8 +34,20 @@ class CaptureSessionTest {
         assertEquals(0, llamadas.get())
     }
 
-    @Test fun cancelacionInicialmenteDesactivada() {
+    @Test fun cancelacionBloqueaOperacionesPendientes() {
         val sesion = CaptureSession()
-        assertFalse(sesion.cancelada)
+        val llamadas = AtomicInteger(0)
+        sesion.cancelar()
+        val ejecutada = sesion.ejecutarSiActiva { llamadas.incrementAndGet() }
+        assertFalse(ejecutada)
+        assertEquals(0, llamadas.get())
+    }
+
+    @Test fun operacionActivaSeEjecuta() {
+        val sesion = CaptureSession()
+        val llamadas = AtomicInteger(0)
+        val ejecutada = sesion.ejecutarSiActiva { llamadas.incrementAndGet() }
+        assertTrue(ejecutada)
+        assertEquals(1, llamadas.get())
     }
 }
