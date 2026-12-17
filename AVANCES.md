@@ -356,3 +356,8 @@ No se declara resuelto el rendimiento ni se atribuye el cuello de botella a CPU/
 
 - Run #127 (ID `50159829742`), commit `4b27a744ee24e6ad72f57e86916c69ee57ba9605`: SUCCESS. Compilación, suite completa, gates zero-network pre/post-build, marcado y publicación: success. Artefacto `semaforo-debug-4b27a744ee24e6ad72f57e86916c69ee57ba9605`, 35.229.061 bytes; digest `sha256:474e63048f40999295ce36be288063acdfe93ffd8109774d9891ea8ba6b41f36`.
 - Revisión posterior del diff detectó que el guard `pruebaEnCurso` se consultaba y se liberaba, pero no se activaba al inicio; además, los controles de Ajustes podían quedar fuera de pantalla en móviles. Corrección en commit `51278a7b417f6898187431c67cfd838e3cea638e`; Run #128 pendiente. No recomendar instalar #127 como APK final del benchmark hasta validar #128.
+
+
+- Run #128 (ID `50160592566`), commit `51278a7b417f6898187431c67cfd838e3cea638e`: SUCCESS verificado en GitHub. Todos los pasos aplicables completados correctamente: gates zero-network pre/post-build, compilación C++/Kotlin, APK debug, suite completa de tests, marcado y publicación.
+- Artefacto: `semaforo-debug-51278a7b417f6898187431c67cfd838e3cea638e`; 35.229.025 bytes; SHA-256 `f1d2143f0f43f152a6cd0e207d7fd146b94a52614a79bb3115baf58d5661e955`.
+- Esta versión corrige la activación del guard de pruebas simultáneas y hace desplazable la pantalla de Ajustes. CI verde no equivale a prueba en Xiaomi. Próximo paso: batería comparativa CPU/Vulkan en el dispositivo y recogida de métricas por configuración.
