@@ -315,3 +315,13 @@ No se declara resuelto el rendimiento ni se atribuye el cuello de botella a CPU/
 - La prueba Xiaomi del usuario confirma EOG/130 tokens/validador OK/Vulkan offload; baseline de referencia: carga 4.776 ms, inferencia 138.057 ms, 0,941641 tok/s, prompt 346 tokens. Se repetirá el mismo caso y la misma salida lógica; no se compararán ejecuciones con prompts distintos.
 - Plan acordado: (1) añadir benchmark explícito y seguro para CPU n_gpu_layers=0 frente a Vulkan 99, hilos 4 y 6, orden alternado y mediciones desglosadas; (2) mantener los resultados en diagnóstico técnico sin PII ni datos clínicos; (3) toggle separado para mostrar/exportar salida cruda solo bajo acción explícita del usuario y advertencia, con exclusión por defecto; (4) revisar build ARM y shaders/F16 a partir de evidencia; (5) probar n_ctx 1024 solo como variable aislada si el prompt cabe.
 - No se ha modificado el motor, el modelo, el validador ni los parámetros de producción en esta auditoría. Ningún benchmark CPU/Vulkan nuevo se ha ejecutado aún; requiere APK y dispositivo.
+
+
+## Instrumentación de benchmark MedPsy — preparada para CI
+
+- El JNI actual fija hasta 4 hilos; no es 1 por defecto. Se añade configuración temporal para CPU (0 capas GPU) o Vulkan (99), 4/6 hilos, contexto y desactivación F16 antes de inicializar el backend.
+- Se separan tiempos de prompt-eval (primer decode), decodificación de tokens posteriores y muestreo; se conserva el tiempo total de inferencia.
+- Ajustes incorpora ejecuciones individuales CPU 4/6, Vulkan 4/6 y Vulkan 4 con F16 desactivado. Todas usan el mismo caso sepsis, prompt y máximo de 256 tokens; se ejecutan por separado para evitar calentamiento acumulado.
+- La salida cruda deja de volcarse automáticamente a Logcat/diagnóstico; solo se muestra o copia si el usuario activa expresamente el toggle, desactivado por defecto.
+- El perfil normal se restablece tras cada ejecución. El snapshot técnico conserva la configuración y métricas de la última generación.
+- Estado: cambio pendiente de CI y prueba real en Xiaomi. No hay resultados nuevos ni se ha cambiado el perfil normal.

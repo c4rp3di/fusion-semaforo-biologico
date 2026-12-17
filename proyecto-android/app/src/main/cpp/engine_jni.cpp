@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include "ggml-backend.h"
 
 #include "llama.h"
@@ -38,11 +39,25 @@ static bool g_last_load_succeeded = false;
 static int g_last_model_layers = 0;
 static int g_last_context_size = 0;
 static int g_gpu_layers_requested = 99;
+static int g_bench_gpu_layers = 99;
+static int g_bench_threads = 0;
+static int g_bench_context = 2048;
+static bool g_bench_disable_f16 = false;
+static int g_last_effective_threads = 0;
+static double g_last_prompt_eval_ms = 0.0;
+static double g_last_generation_compute_ms = 0.0;
+static double g_last_sampling_ms = 0.0;
 static int g_last_prompt_tokens = 0;
 static int g_last_generated_tokens = 0;
 static int g_last_max_tokens = 0;
 static int g_last_context_tokens = 0;
 static double g_last_generation_ms = 0.0;
+            << "\"prompt_eval_ms\":" << g_last_prompt_eval_ms << ","
+            << "\"generation_compute_ms\":" << g_last_generation_compute_ms << ","
+            << "\"sampling_ms\":" << g_last_sampling_ms << ","
+            << "\"effective_threads\":" << g_last_effective_threads << ","
+            << "\"gpu_layers_requested\":" << g_gpu_layers_requested << ","
+            << "\"f16_disabled\":" << (g_bench_disable_f16 ? "true" : "false") << ","
 static double g_last_tokens_per_second = 0.0;
 static std::string g_last_finish_reason = "NOT_RUN";
 static std::string g_last_error = "NONE";
@@ -78,6 +93,15 @@ static std::string json_escape(const std::string & value) {
     return out;
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_tuu_semaforo_NativeIA_configureBenchmark(JNIEnv *, jobject, jint gpu_layers, jint threads, jint context_size, jboolean disable_f16) {
+    std::lock_guard<std::mutex> guard(g_mutex);
+    g_bench_gpu_layers = std::max(0, std::min(99, static_cast<int>(gpu_layers)));
+    g_bench_threads = std::max(0, std::min(8, static_cast<int>(threads)));
+    g_bench_context = std::max(512, std::min(4096, static_cast<int>(context_size)));
+    g_bench_disable_f16 = disable_f16 == JNI_TRUE;
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_tuu_semaforo_NativeIA_initEngine(JNIEnv * env, jobject, jstring model_path) {
     std::lock_guard<std::mutex> guard(g_mutex);
@@ -104,6 +128,9 @@ Java_com_tuu_semaforo_NativeIA_initEngine(JNIEnv * env, jobject, jstring model_p
         g_last_no_think_prefix_added = false;
     }
 
+    g_gpu_layers_requested = g_bench_gpu_layers;
+    if (g_bench_disable_f16 && g_bench_gpu_layers > 0) setenv("GGML_VK_DISABLE_F16", "1", 1);
+    else unsetenv("GGML_VK_DISABLE_F16");
     llama_backend_init();
     g_backend_initialized = true;
     g_last_error = "NONE";
@@ -113,7 +140,7 @@ Java_com_tuu_semaforo_NativeIA_initEngine(JNIEnv * env, jobject, jstring model_p
     // (el SO pagina desde el almacen) y SIN mlock (no provocar OOM killer).
     // API v1.1.1: use_mmap/use_mlock ya no existen, hoy es load_mode.
     llama_model_params mparams = llama_model_default_params();
-    mparams.n_gpu_layers = 99;
+    mparams.n_gpu_layers = g_bench_gpu_layers;
     mparams.load_mode    = LLAMA_LOAD_MODE_MMAP;
 
     LOGI("Cargando modelo: %s", path);
@@ -131,12 +158,13 @@ Java_com_tuu_semaforo_NativeIA_initEngine(JNIEnv * env, jobject, jstring model_p
     // Hilos estilo big.LITTLE: los nucleos pequenos quedan para el sistema
     // y el trabajo pesado se limita a 4 hilos.
     llama_context_params cparams = llama_context_default_params();
-    cparams.n_ctx    = 2048;
+    cparams.n_ctx    = static_cast<uint32_t>(g_bench_context);
     cparams.n_batch  = 512;
     cparams.n_ubatch = 512;
     const int hw = static_cast<int>(std::thread::hardware_concurrency());
-    cparams.n_threads       = hw > 4 ? 4 : (hw > 0 ? hw : 2);
+    cparams.n_threads       = g_bench_threads > 0 ? g_bench_threads : (hw > 4 ? 4 : (hw > 0 ? hw : 2));
     cparams.n_threads_batch = cparams.n_threads;
+    g_last_effective_threads = cparams.n_threads;
 
     g_ctx = llama_init_from_model(g_model, cparams);
     if (g_ctx == nullptr) {
@@ -246,6 +274,7 @@ Java_com_tuu_semaforo_NativeIA_generate(JNIEnv * env, jobject, jstring prompt, j
     g_last_prompt_tokens = 0; g_last_generated_tokens = 0; g_last_max_tokens = max_tokens;
     g_last_context_tokens = g_ctx ? static_cast<int>(llama_n_ctx(g_ctx)) : g_last_context_size;
     g_last_generation_ms = 0.0; g_last_tokens_per_second = 0.0;
+    g_last_prompt_eval_ms = 0.0; g_last_generation_compute_ms = 0.0; g_last_sampling_ms = 0.0;
     g_last_finish_reason = "NOT_RUN";
     if (g_ctx == nullptr || g_model == nullptr || g_smp == nullptr) {
         g_last_finish_reason = "ENGINE_NOT_INITIALIZED";
@@ -320,15 +349,23 @@ Java_com_tuu_semaforo_NativeIA_generate(JNIEnv * env, jobject, jstring prompt, j
 
     for (int i = 0; i < max_tokens; ++i) {
         const bool first = (i == 0);
+        const auto decode_start = std::chrono::steady_clock::now();
         const int rc = first
             ? llama_decode(g_ctx, llama_batch_get_one(tokens.data(), n_prompt))
             : llama_decode(g_ctx, llama_batch_get_one(&tok, 1));
+        const auto decode_end = std::chrono::steady_clock::now();
+        const double decode_ms = std::chrono::duration<double, std::milli>(decode_end - decode_start).count();
+        if (first) g_last_prompt_eval_ms += decode_ms;
+        else g_last_generation_compute_ms += decode_ms;
         if (rc != 0) {
             LOGE("llama_decode devolvio %d en el paso %d", rc, i);
             decode_failed = true; g_last_error = "DECODE_FAILED";
             break;
         }
+        const auto sample_start = std::chrono::steady_clock::now();
         tok = llama_sampler_sample(g_smp, g_ctx, -1);
+        const auto sample_end = std::chrono::steady_clock::now();
+        g_last_sampling_ms += std::chrono::duration<double, std::milli>(sample_end - sample_start).count();
         if (i < 4 || llama_vocab_is_eog(vocab, tok)) {
             LOGI("generate: paso=%d tok=%d eog=%d", i, tok,
                  llama_vocab_is_eog(vocab, tok) ? 1 : 0);

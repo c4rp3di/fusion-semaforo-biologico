@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -43,6 +44,7 @@ class AjustesActivity : Activity() {
     private lateinit var progreso: ProgressBar
     private lateinit var boton: Button
     private val diagnostico = StringBuilder() // log acumulado para copiar (solo debug)
+    private lateinit var mostrarSalidaCruda: CheckBox
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,6 +80,14 @@ class AjustesActivity : Activity() {
         btnProbar.text = "Probar explicación (caso sepsis de ejemplo)"
         btnProbar.setOnClickListener { probarExplicacion(salida) }
         cont.addView(btnProbar)
+
+        mostrarSalidaCruda = CheckBox(this).apply { text = "Mostrar salida cruda de MedPsy (incluye razonamiento; solo bajo petición)"; isChecked = false }
+        cont.addView(mostrarSalidaCruda)
+        val btnCpu4 = Button(this).apply { text = "Benchmark CPU · 4 hilos"; setOnClickListener { probarExplicacion(salida, gpuLayers = 0, threads = 4) } }; cont.addView(btnCpu4)
+        val btnCpu6 = Button(this).apply { text = "Benchmark CPU · 6 hilos"; setOnClickListener { probarExplicacion(salida, gpuLayers = 0, threads = 6) } }; cont.addView(btnCpu6)
+        val btnVk4 = Button(this).apply { text = "Benchmark Vulkan · 4 hilos"; setOnClickListener { probarExplicacion(salida, gpuLayers = 99, threads = 4) } }; cont.addView(btnVk4)
+        val btnVk6 = Button(this).apply { text = "Benchmark Vulkan · 6 hilos"; setOnClickListener { probarExplicacion(salida, gpuLayers = 99, threads = 6) } }; cont.addView(btnVk6)
+        val btnVkNoF16 = Button(this).apply { text = "Benchmark Vulkan · 4 hilos · F16 desactivado"; setOnClickListener { probarExplicacion(salida, gpuLayers = 99, threads = 4, disableF16 = true) } }; cont.addView(btnVkNoF16)
 
         val btnProbarVerde = Button(this)
         btnProbarVerde.text = "Probar explicación (caso sano de ejemplo)"
@@ -176,7 +186,7 @@ class AjustesActivity : Activity() {
         return EvaluadorTriaje130().evaluar(medidas, now).triaje
     }
 
-    private fun probarExplicacion(salida: TextView, sano: Boolean = false) {
+    private fun probarExplicacion(salida: TextView, sano: Boolean = false, gpuLayers: Int = 99, threads: Int = 0, disableF16: Boolean = false) {
         if (!ModelInstaller.modeloInstalado(this)) {
             Toast.makeText(this, TextosFijos.BANNER_SIN_MODELO, Toast.LENGTH_LONG).show()
             return
@@ -185,7 +195,9 @@ class AjustesActivity : Activity() {
         val debug = (applicationInfo.flags and
             android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
         val caso = if (sano) "sano" else "sepsis"
+        val incluirCruda = mostrarSalidaCruda.isChecked
         Thread {
+            NativeIA.configureBenchmark(gpuLayers, threads, 2048, disableF16)
             val r = casoEjemplo(sano)
             val fijos = TextosFijos.texto(r.nivelAlerta)
             val t0 = SystemClock.elapsedRealtime()
@@ -193,6 +205,8 @@ class AjustesActivity : Activity() {
                 ModelInstaller.rutaModelo(this), r, emptySet())
             val cargaMs = SystemClock.elapsedRealtime() - t0
             val cruda = e.salidaCruda ?: ""
+            val nativeSnapshot = NativeIA.diagnosticoNativo()
+            NativeIA.configureBenchmark(99, 0, 2048, false)
             if (debug) {
                 val terminaLlave = cruda.trimEnd().endsWith("}")
                 val linea = "MEDPSY caso=$caso nivel=" + r.nivelAlerta +
@@ -206,29 +220,18 @@ class AjustesActivity : Activity() {
                     " rawLen=" + cruda.length +
                     " terminaEnLlave=$terminaLlave" +
                     " fallbackMotivo=" + (e.fallbackMotivo ?: "-") +
-                    " contieneThinkTag=" + cruda.contains("<think>")
+                    " contieneThinkTag=" + cruda.contains("<think>") +
+                    " benchmarkGpuLayers=$gpuLayers benchmarkThreads=$threads context=2048 disableF16=$disableF16"
                 Log.d("Semaforo", linea)
                 diagnostico.append(linea).append('\n')
-                if (cruda.isNotEmpty()) {
-                    val lineaRaw = "MEDPSY_RAW caso=$caso: " + cruda
-                    Log.d("Semaforo", lineaRaw)
-                    diagnostico.append(lineaRaw).append('\n')
-                }
+                diagnostico.append("NATIVE_DIAGNOSTICS ").append(nativeSnapshot).append('\n')
+                if (incluirCruda && cruda.isNotEmpty()) diagnostico.append("MEDPSY_RAW caso=$caso: ").append(cruda).append('\n')
             }
-            if (e.fuente == "FALLBACK") {
+            if (incluirCruda && cruda.isNotEmpty()) {
                 hiloPrincipal.post {
-                    val caja = TextView(this@AjustesActivity)
-                    caja.textSize = 11f
-                    caja.setTextIsSelectable(true)
-                    caja.text = "Motivo del fallback: " + (e.fallbackMotivo ?: "-") +
-                        (if (cruda.isEmpty()) "\n(salida vacía del LLM: mira SemaforoJNI en logcat)" else "\n\nSalida cruda de MedPsy:\n" + cruda)
-                    val scroll = android.widget.ScrollView(this@AjustesActivity)
-                    scroll.addView(caja)
-                    android.app.AlertDialog.Builder(this@AjustesActivity)
-                        .setTitle("Diagnóstico MedPsy")
-                        .setView(scroll)
-                        .setPositiveButton("Cerrar", null)
-                        .show()
+                    val caja = TextView(this@AjustesActivity).apply { textSize = 11f; setTextIsSelectable(true); text = "Salida cruda de MedPsy (puede contener razonamiento interno):\\n\\n" + cruda }
+                    val scroll = android.widget.ScrollView(this@AjustesActivity); scroll.addView(caja)
+                    android.app.AlertDialog.Builder(this@AjustesActivity).setTitle("Salida cruda — revisión manual").setView(scroll).setPositiveButton("Cerrar", null).show()
                 }
             }
             hiloPrincipal.post {
@@ -239,7 +242,7 @@ class AjustesActivity : Activity() {
                     "Explicación:\n" + e.explicacion +
                     (if (e.recomendaciones.isEmpty()) "" else "\n\nRecomendaciones:\n- " +
                         e.recomendaciones.joinToString("\n- ")) +
-                    "\n\n" + TextosFijos.DISCLAIMER
+                    "\n\nDiagnóstico nativo:\n" + nativeSnapshot + "\n\n" + TextosFijos.DISCLAIMER
             }
         }.start()
     }

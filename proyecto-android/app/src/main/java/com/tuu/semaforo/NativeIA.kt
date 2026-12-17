@@ -24,6 +24,7 @@ object NativeIA {
         }
     }
     private external fun nativeDiagnostics(): String
+    external fun configureBenchmark(gpuLayers: Int, threads: Int, contextSize: Int, disableF16: Boolean)
 
     // Bloque 2: motor de IA local
     external fun initEngine(modelPath: String): Boolean
