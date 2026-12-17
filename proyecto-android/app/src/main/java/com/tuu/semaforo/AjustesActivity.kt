@@ -79,6 +79,7 @@ class AjustesActivity : Activity() {
 
         val salida = TextView(this)
         salida.textSize = 13f
+        salida.setTextIsSelectable(true)
         cont.addView(salida)
 
         val nota = TextView(this).apply {
@@ -222,6 +223,7 @@ class AjustesActivity : Activity() {
         Thread {
             val inicioTotal = SystemClock.elapsedRealtime()
             val informe = StringBuilder()
+            val resultadosVelocidad = mutableListOf<Pair<String, Double>>()
             val power = getSystemService(POWER_SERVICE) as PowerManager
             val caso = casoEjemplo(false) // mismo ResultadoTriaje para las cinco inferencias
             informe.append("SEMAFORO_BIOLOGICO_MEDPSY_BENCHMARK_V1\n")
@@ -279,10 +281,14 @@ class AjustesActivity : Activity() {
                         informe.append("prompt_tokens=").append(gen.optInt("prompt_tokens", -1))
                             .append("; generated_tokens=").append(gen.optInt("generated_tokens", -1))
                             .append("; effective_threads=").append(gen.optInt("effective_threads", -1)).append('\n')
+                        val tps = gen.optDouble("tokens_per_second", -1.0)
+                        if (tps > 0.0) resultadosVelocidad.add(perfil.nombre to tps)
                         informe.append("prompt_eval_ms=").append(gen.optDouble("prompt_eval_ms", -1.0))
                             .append("; generation_compute_ms=").append(gen.optDouble("generation_compute_ms", -1.0))
                             .append("; sampling_ms=").append(gen.optDouble("sampling_ms", -1.0))
-                            .append("; tokens_per_second=").append(gen.optDouble("tokens_per_second", -1.0)).append('\n')
+                            .append("; tokens_per_second=").append(tps).append('\n')
+                        val thermalFin = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) power.currentThermalStatus else -1
+                        informe.append("thermal_status_fin=").append(thermalFin).append('\n')
                         informe.append("gpu_layers_confirmed=").append(native.optString("gpu_layers_confirmed", "NO_DISPONIBLE"))
                             .append("; gpu_layers_offloaded=").append(native.optInt("gpu_layers_offloaded", -1))
                             .append("; gpu_layers_total_reported=").append(native.optInt("gpu_layers_total_reported", -1)).append('\n')
@@ -306,6 +312,16 @@ class AjustesActivity : Activity() {
                 NativeIA.configureBenchmark(99, 0, 2048, false)
             }
 
+            informe.append("RESUMEN_VELOCIDAD_TOKENS_S\n")
+            if (resultadosVelocidad.isEmpty()) {
+                informe.append("Sin velocidades válidas para comparar.\n")
+            } else {
+                resultadosVelocidad.sortedByDescending { it.second }.forEachIndexed { i, item ->
+                    informe.append(i + 1).append(". ").append(item.first).append(" = ")
+                        .append(String.format(java.util.Locale.US, "%.4f", item.second)).append(" tok/s\n")
+                }
+                informe.append("Mejor_medicion=").append(resultadosVelocidad.maxByOrNull { it.second }!!.first).append('\n')
+            }
             informe.append("duracion_total_ms=").append(SystemClock.elapsedRealtime() - inicioTotal).append('\n')
             informe.append("FIN_INFORME\n")
             val textoFinal = informe.toString()
