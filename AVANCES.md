@@ -175,3 +175,11 @@
 - El PDF local incluye la misma nota descriptiva y no adjunta imágenes.
 - Se añaden pruebas unitarias del formato de detalle y de zonas desconocidas.
 - Cambios agrupados; Run #114 (ID `50042852804`): SUCCESS. Compilación, APK debug, tests unitarios, gates zero-network pre/post-build, marcado, publicación y limpieza: success. Artefacto `semaforo-debug-c904db221f5d6f3bf379128f1a858f6b86669096`, 35.227.816 bytes; SHA-256 `b369b606c5a6cf69d01b992caddb64d2e0b1a6ff87365d4daca9df0bcfc610dd`. Sin validación en dispositivo.
+
+
+## Estado de captura explícito — implementación en preparación (17-12-2026)
+
+- El botón de captura se deshabilita durante el proceso para impedir registros duplicados por pulsaciones repetidas.
+- La pantalla comunica los estados de captura fallida, no preparada y registro guardado.
+- Tras guardar, la confirmación muestra `NO_EVALUABLE`, explica que la calidad es experimental y que no indica normalidad/ausencia de lesión, informa de que la foto se ha descartado y confirma que el semáforo no cambia.
+- Añadida prueba unitaria de esa confirmación. Run CI pendiente.

@@ -43,6 +43,7 @@ class VisionScannerActivity : ComponentActivity() {
     private var linterna = false
     private var zona = "piel"
     private var botonLinterna: Button? = null
+    private var botonCaptura: Button? = null
     private lateinit var previewView: PreviewView
     private lateinit var guiaZona: TextView
     private lateinit var resultado: TextView
@@ -109,6 +110,7 @@ class VisionScannerActivity : ComponentActivity() {
         ui.addView(filaControles)
 
         val capturar = Button(this)
+        botonCaptura = capturar
         capturar.text = "Registrar observación visual"
         capturar.setOnClickListener { capturarFoto() }
         ui.addView(capturar)
@@ -192,10 +194,17 @@ class VisionScannerActivity : ComponentActivity() {
     }
 
     private fun capturarFoto() {
-        val ic = captura ?: return
+        if (botonCaptura?.isEnabled == false) return
+        val ic = captura
+        if (ic == null) {
+            resultado.text = "La cámara todavía no está preparada. Inténtalo de nuevo."
+            return
+        }
         // Congelar la zona en el instante de captura: el usuario puede cambiarla
         // mientras CameraX entrega/procesa el frame.
         val zonaCapturada = zona
+        botonCaptura?.isEnabled = false
+        resultado.text = "Capturando localmente…"
         try {
             ic.takePicture(execPrincipal, object : ImageCapture.OnImageCapturedCallback() {
                 override fun onCaptureSuccess(image: ImageProxy) {
@@ -204,19 +213,29 @@ class VisionScannerActivity : ComponentActivity() {
                             Log.w(TAG, "frame no convertible: " + e.message); null
                         }
                         image.close()
-                        if (bmp != null) procesar(bmp, zonaCapturada) else resultado.text = "Captura no valida"
+                        if (bmp != null) {
+                            procesar(bmp, zonaCapturada)
+                        } else {
+                            resultado.text = "Captura no válida. No se ha guardado ningún registro."
+                            botonCaptura?.isEnabled = true
+                        }
                     } catch (e: Exception) {
                         image.close()
                         Log.w(TAG, "proceso fallido: " + e.message)
+                        resultado.text = "No se pudo procesar la captura. No se ha guardado ningún registro."
+                        botonCaptura?.isEnabled = true
                     }
                 }
                 override fun onError(exception: ImageCaptureException) {
                     Log.w(TAG, "captura fallida: " + exception.message)
-                    resultado.text = "Captura fallida: " + exception.message
+                    resultado.text = "Captura fallida. No se ha guardado ningún registro."
+                    botonCaptura?.isEnabled = true
                 }
             })
         } catch (e: Exception) {
             Log.w(TAG, "captura no lanzada: " + e.message)
+            resultado.text = "No se pudo iniciar la captura. Inténtalo de nuevo."
+            botonCaptura?.isEnabled = true
         }
     }
 
@@ -235,10 +254,11 @@ class VisionScannerActivity : ComponentActivity() {
             val guardado = !hayError && BuzonCentral.insertar(applicationContext, json)
             hiloPrincipal.post {
                 resultado.text = when {
-                    hayError -> "No se pudo procesar la captura. No se ha guardado ningún resultado."
-                    guardado -> "Observación visual registrada de forma cifrada. No se ha emitido ningún diagnóstico ni se ha modificado el semáforo."
+                    hayError -> "No se pudo procesar la captura. No se ha guardado ningún registro."
+                    guardado -> DetalleVisualHistorial.mensajeCapturaGuardada()
                     else -> "No se pudo guardar la observación. La fotografía se ha descartado."
                 }
+                botonCaptura?.isEnabled = true
             }
         }.start()
     }

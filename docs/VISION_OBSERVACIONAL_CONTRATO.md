@@ -104,7 +104,7 @@ La pantalla ofrece indicaciones de encuadre para reducir errores de uso, no para
 - **Ojo:** usar luz ambiental indirecta y cómoda. La linterna queda deshabilitada para esta zona y el controlador rechaza igualmente su activación. No dirigir luz intensa al ojo.
 - **Boca:** luz ambiental; abrir solo hasta donde resulte cómodo; no introducir objetos ni tocar la zona para obtener la imagen.
 
-Estas indicaciones no diagnostican, no puntúan la zona y no convierten una captura en evaluable. La guía no actúa como gate de aceptación.
+Estas indicaciones no diagnostican, no puntúan la zona y no convierten una captura en evaluable. La guía no actúa como gate de aceptación. Durante la captura y persistencia el botón se deshabilita para evitar dobles registros; tras guardar, la pantalla informa de `NO_EVALUABLE`, del carácter no calibrado de la estimación y de que la foto se ha descartado.
 
 ## 6. Retención y privacidad
 

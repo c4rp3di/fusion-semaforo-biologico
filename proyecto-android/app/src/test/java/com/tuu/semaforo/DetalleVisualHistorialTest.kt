@@ -27,4 +27,14 @@ class DetalleVisualHistorialTest {
         assertTrue(detalle.contains("NO_EVALUABLE"))
         assertTrue(detalle.contains("No indica normalidad"))
     }
+
+    @Test
+    fun mensajeDeCapturaExplicaAbstencionYPrivacidad() {
+        val mensaje = DetalleVisualHistorial.mensajeCapturaGuardada()
+        assertTrue(mensaje.contains("NO_EVALUABLE"))
+        assertTrue(mensaje.contains("no indica normalidad"))
+        assertTrue(mensaje.contains("fotografía se ha descartado"))
+        assertTrue(mensaje.contains("semáforo no cambia"))
+    }
+
 }

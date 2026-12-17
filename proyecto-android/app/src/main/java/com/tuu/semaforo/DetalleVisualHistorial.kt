@@ -22,4 +22,8 @@ object DetalleVisualHistorial {
         }
         return "Zona: $zonaLegible · $estadoSeguro. No indica normalidad ni ausencia de lesión; la fotografía no se conserva."
     }
+    
+    fun mensajeCapturaGuardada(): String =
+        "Registro guardado · NO_EVALUABLE. La estimación de calidad no está calibrada y no indica normalidad ni ausencia de lesión. La fotografía se ha descartado y el semáforo no cambia."
+
 }
