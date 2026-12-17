@@ -183,3 +183,15 @@
 - La pantalla comunica los estados de captura fallida, no preparada y registro guardado.
 - Tras guardar, la confirmación muestra `NO_EVALUABLE`, explica que la calidad es experimental y que no indica normalidad/ausencia de lesión, informa de que la foto se ha descartado y confirma que el semáforo no cambia.
 - Añadida prueba unitaria de esa confirmación. Run #115 (ID `50044115605`): SUCCESS. Compilación Kotlin, APK debug, tests unitarios, gates zero-network pre/post-build, marcado, publicación y limpieza: success. Artefacto `semaforo-debug-d479a9614a071d37ed852e9e6815fc34d1408395`, 35.227.220 bytes; SHA-256 `0bedb8d8e5907b4d9837bd2cdb98d73d0f0986e3bc78bad385254f453b42cdab`.
+
+
+## Auditoría de correspondencia con PLAN.md — 17-12-2026
+
+- Se leyó PLAN.md directamente desde main y se contrastó con el código Kotlin, JNI/C++, manifiesto, Gradle, UI y workflow CI.
+- Auditoría estática registrada en `docs/AUDITORIA_PLAN_MAIN_2026-12-17.md`, sobre el estado de main anterior a este commit.
+- Hallazgos prioritarios: cancelación incompleta de capturas ya iniciadas al detener PercepcionService; triggers de ACTION_USER_PRESENT se ejecutan en cada desbloqueo; VisionCapturer usa plano Y/luminancia y ROI fija, no canal verde ni ROI facial/ocular detectada; MedPsy no está integrado en la recomendación del Panel; Chat permanece desconectado; BLE no está implementado; modo sueño es actualmente un umbral RMS básico.
+- Aclaración: OCR usa `spa.traineddata` descargado por el workflow CI y empaquetado en APK; su ausencia en Git no demuestra ausencia en el binario.
+- El contrato visual manual registra NO_EVALUABLE y no ejecuta modelo. No se considera cumplido el motor de visión clínica del plan.
+- Secuencia priorizada: (1) soberanía/cancelación efectiva del servicio, (2) fiabilidad y política de captura pasiva, (3) contratos de señal, (4) integración MedPsy, (5) chat, (6) motores pendientes y (7) persistencia longitudinal.
+- No se modificó código de aplicación ni se pidió prueba en dispositivo en esta auditoría. Último run consultado: #115 SUCCESS; no equivale a validación funcional en Xiaomi.
+- `PLAN.md` queda como especificación arquitectónica principal; decisiones posteriores aprobadas por el usuario prevalecen.
