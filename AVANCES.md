@@ -252,3 +252,15 @@
 - El cambio aplica la plantilla de chat GGUF/Qwen3 con prefijo de no-thinking, mantiene el validador estricto y añade instrumentación de offload/backend durante generación. CI verde no demuestra todavía respuesta válida de MedPsy ni offload Vulkan efectivo.
 - Primer intento de ApkRunner: el enlace directo al artefacto privado de Actions devolvió HTTP 401. El APK se descargó mediante GitHub y se extrajo, pero el instalador remoto exigía una subida desde un shell local. Se detuvo el dispositivo sin consumir más tiempo.
 - Próximo paso: publicación temporal y explícita del APK como asset de GitHub Release, solo para el commit marcado `[apkrunner-public]`; instalar y ejecutar la batería funcional en ApkRunner. Retirar el release temporal después de la prueba. No equivale a validación en Xiaomi.
+
+
+## Prueba real Xiaomi — MedPsy Qwen3 y offload Vulkan (17-12-2026, 21:47 +0100)
+
+- El usuario ejecutó en Xiaomi 13T Pro (Android 15/API 35) el APK 0.1.0-bunker (1), con el modelo `explainer.gguf` instalado (1.282.439.360 bytes) y SHA-256 verificado: `41ee947d9cce72ec657577219fd1798fabeabf0d832217fe23c9d6d3d18d5880`.
+- MedPsy cargó correctamente en 4.776 ms y completó una inferencia en 138.057 ms. Generó 130 tokens, terminó por `EOG` (no por límite de tokens), con 0,941641 tokens/s. El evento técnico fue `medpsy/generation_validated code=ok`; no se registraron errores ni fallback.
+- El diagnóstico confirma `chat_template_applied=true` y `no_think_prefix_added=true`. En esta ejecución ya no aparece el problema previo de razonamiento `<think>` en inglés ni la salida truncada. La corrección de plantilla Qwen3 queda validada en dispositivo real para esta ejecución.
+- Evidencia Vulkan durante la generación: `last_generation_backend_initialized=true`, `vulkan_model_buffer_seen=true`, `gpu_layers_confirmed=LLAMA_LOAD_LOG_CONFIRMED`, registro de offload `29/29`. Es evidencia del uso del backend Vulkan y del offload registrado por llama.cpp; no extrapolarla a otros dispositivos/modelos.
+- Discrepancia pendiente de aclaración: el snapshot informa `model_layers_total=28`, mientras el log de llama.cpp informa `gpu_layers_offloaded=29` y `gpu_layers_total_reported=29`. Revisar si ambos contadores usan convenciones distintas (p. ej. capas de bloque frente a capas/tensores de ejecución) y corregir etiquetas si no son comparables; no asumir error ni equivalencia sin revisar el código y el log original.
+- Rendimiento aún insuficiente para interacción ágil: 0,94 tokens/s y 138 s para 130 tokens. No modificar todavía `n_predict`, contexto ni cuantización sin contrastar primero con `PLAN.md` y medir el coste de carga/inferencia de forma separada. La carga de modelo fue 4.776 ms.
+- Privacidad/integridad del informe: no incluye datos clínicos ni salida cruda; JNI/modelo OK; no declara permiso INTERNET.
+- Esta es una prueba funcional real del motor MedPsy y evidencia de Vulkan en el Xiaomi. No demuestra por sí sola la calidad semántica de la explicación, el cumplimiento de todas las reglas de salida más allá de la validación registrada, ni el comportamiento de otras funciones de la app.
