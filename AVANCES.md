@@ -276,3 +276,29 @@
 - PDF `Semaforo-Biologico-Historial.pdf` apareció en Descargas (51,69 kB). El diagnóstico informó `Informe listo · 2679 caracteres` y el selector SAF guardó `Semaforo-Biologico-Diagnostico.txt`.
 - Logcat filtrado por errores: sin líneas. ApkRunner: `No crashes so far`. El dispositivo remoto se detuvo al terminar. No se probó cámara, micrófono, MedPsy ni rendimiento Vulkan en ApkRunner; esos puntos se deben probar en el Xiaomi real.
 - El Release es temporal y debe eliminarse ahora que la batería terminó. No reutilizar su URL para distribuciones permanentes.
+
+
+## Auditoría de rendimiento MedPsy — previa al experimento (17-12-2026)
+
+Alcance: lectura de `PLAN.md`, `CMakeLists.txt`, `engine_jni.cpp`, `NativeIA.kt`, `MedPsyExplainer.kt`, `AjustesActivity.kt`, Gradle y workflow en `main`. No se modificaron parámetros ni código de inferencia en esta auditoría.
+
+### Hechos confirmados
+- llama.cpp está fijado en `v1.1.1`; `GGML_VULKAN=ON`, `GGML_NATIVE=OFF`, `GGML_OPENMP=OFF`. CMake no define explícitamente `GGML_CPU_ARM_ARCH` ni `GGML_CPU_ALL_VARIANTS`; por tanto no hay evidencia en la configuración del proyecto de que el backend CPU se compile con dotprod/i8mm habilitados explícitamente.
+- JNI fija `n_gpu_layers=99` y calcula `n_threads = min(hardware_concurrency, 4)` (con fallback 2 si no se informa); batch threads igual. En Xiaomi con más de cuatro hilos lógicos, la configuración efectiva actual es 4, no 1.
+- `GGML_VK_DISABLE_F16` sí existe en el código oficial llama.cpp v1.1.1; se consulta al inicializar el dispositivo Vulkan. La variable debe establecerse antes de `llama_backend_init()` para que la comparación sea válida.
+- El CMake de llama.cpp genera shaders Vulkan durante el build mediante `vulkan-shaders-gen` y `glslc`. Esto no descarta inicialización/compilación de pipelines del controlador en la primera inferencia.
+- llama.cpp v1.1.1 expone `llama_perf_context()` (prompt eval y token eval) y `llama_perf_sampler()` (sampling). Es posible registrar esas duraciones sin almacenar prompts ni texto generado.
+- El cronómetro JNI actual comienza antes de tokenizar y acaba después del bucle de generación; el dato `generation_ms` actual mezcla tokenización, primera evaluación del prompt, generación y sampling. No permite atribuir los 138.057 ms a generación pura.
+- El contexto actual es 2048 y `N_PREDICT_EXPLICADOR=256`. Esto difiere del PLAN.md vigente, que especifica `n_ctx=4096` y `n_predict=160` para el explicador. No cambiarlo durante la fase de medición; registrar la desviación para resolverla tras el benchmark.
+- La carga de modelo y la generación se ejecutan en llamadas distintas; Kotlin registra carga e inferencia totales. No hay medición específica de prompt-eval/sampling en el informe actual.
+
+### Experimento pendiente (sin cambios de parámetros por defecto)
+Implementar instrumentación diagnóstica que permita ejecutar el mismo caso de prueba y prompt con configuraciones aisladas: CPU (n_gpu_layers=0) 4 y 6 hilos; Vulkan (n_gpu_layers=99) 4 y 6 hilos; Vulkan con `GGML_VK_DISABLE_F16=1`. Registrar carga, tokenización, prompt-eval, token-eval, sampling, total, tokens/s, finish reason, hilos solicitados/efectivos, capas solicitadas/offload y primer/segundo pase. La configuración normal de la app debe permanecer sin cambios hasta comparar resultados reales en el Xiaomi.
+
+### Orden confirmado
+1. Rendimiento y benchmark controlado.
+2. Calidad de salida: toggle de diagnóstico explícito para mostrar/copiar salida cruda solo en build debug, sin incluirla en el volcado técnico normal ni persistirla.
+3. Contadores 28/29 (prioridad baja; usuario confirma que la diferencia corresponde benignamente a output layer).
+4. Resto de tareas.
+
+No se declara resuelto el rendimiento ni se atribuye el cuello de botella a CPU/Vulkan, hilos, ISA o shaders hasta tener comparaciones del mismo dispositivo y caso.
