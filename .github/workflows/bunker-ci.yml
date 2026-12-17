@@ -1,5 +1,6 @@
 name: bunker-ci
 
+# [apkrunner-public] publicación puntual del APK para la sesión remota; retirar tras la prueba.
 permissions:
   contents: write
 
