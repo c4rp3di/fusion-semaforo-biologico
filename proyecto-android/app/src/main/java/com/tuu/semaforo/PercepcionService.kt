@@ -278,3 +278,4 @@ class PercepcionService : LifecycleService() {
             return varianza < 0.05
         }
     }
+}
