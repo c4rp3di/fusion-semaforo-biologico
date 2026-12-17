@@ -41,6 +41,11 @@ object SafetyGate {
         add("SG-012", Tri.of(d.sintomaReaccionAlergicaGrave))
         add("SG-013", Tri.of(d.sintomaInfeccionSospechada) and menorQue(pas, 90.0))
         add("SG-014", Tri.of(d.tomaAnticoagulantes) and Tri.of(d.sintomaSangradoActivo))
+        // SG-014-bis: sangrado activo con anticoagulación desconocida o sin
+        // reconfirmación dentro de 30 días => ROJO conservador.
+        if (d.sintomaSangradoActivo == true && requiereConfirmacionAnticoagulantes) {
+            out.add(Disparo("SG-014-bis"))
+        }
         return out
     }
 
