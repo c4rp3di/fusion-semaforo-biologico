@@ -19,7 +19,7 @@ class MedPsyExplainerTest {
         val j = MedPsyExplainer.entradaJson(r)
         assertTrue(j.contains("\"nivel_alerta\":\"ROJO\""))
         assertTrue(j.contains("\"motivo_regla_id\":\"SG-005\""))
-        assertTrue(j.contains("\"cobertura\":\"COMPLETA\""))
+        assertTrue(j.contains("\"cobertura\":\"PARCIAL\""))
     }
 
     @Test fun fallback_sin_modelo_inmuta_nivel() {

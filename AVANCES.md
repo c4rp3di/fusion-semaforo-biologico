@@ -219,3 +219,14 @@
 - Corrección posterior a Run #117: se añade la llave final de cierre de PercepcionService.kt. Se conserva la suite completa en CI; pendiente Run #118.
 
 - Nota de corrección: el commit documental b021065553d2ed788e3c85492cc5fbfc8bd7d369 no cambió el Kotlin: la comprobación automática confundió el cierre de la última función con el cierre de la clase. No se disparó CI por ser un cambio solo Markdown. Se añade ahora el cierre de clase de forma explícita.
+
+
+## Run #118 — compilación y ampliación de tests
+
+- Run #118 (ID 50130464952), commit b021.../94fc...: compilación APK debug SUCCESS.
+- La suite completa se ejecutó por primera vez y reveló 3 fallos preexistentes que el filtro anterior `--tests "*Triaje*"` ocultaba:
+  1. `MedPsyExplainerTest.entrada_json_tiene_campos_b2`: esperaba cobertura COMPLETA aunque no proporcionaba los 8 síntomas; el resultado correcto según TriajeEngine es PARCIAL.
+  2. `ValidadorSalidaTest.fallback_por_dosis`: el validador clasificaba la palabra "dosis" como término prohibido antes de ejecutar la regla específica DOSIS_REGEX.
+  3. `ValidadorSalidaTest.fallback_por_cifra_no_presente`: un término prohibido posterior adelantaba el motivo y ocultaba NUMBER_CHECK.
+- Corrección: test de cobertura alineado con el contrato; validador prioriza dosis/unidades, después cifras no respaldadas y después prohibiciones generales. REGEX_DOSIS cubre mg, ml, g, mcg, ui, gotas, comprimidos, cápsulas, dosis, pauta y "cada X horas".
+- Se añade prueba parametrizada para esas unidades/pautas. Pendiente Run #119.

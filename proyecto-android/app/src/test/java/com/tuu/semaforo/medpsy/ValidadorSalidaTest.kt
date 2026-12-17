@@ -64,6 +64,16 @@ class ValidadorSalidaTest {
         assertFalse(r.valido); assertEquals("dosis_o_pauta", r.motivo)
     }
 
+    @Test fun fallback_por_unidades_y_pautas_de_dosis() {
+        val unidades = listOf("mg", "ml", "g", "mcg", "ui", "gotas", "comprimidos", "capsulas", "cada 8 horas")
+        unidades.forEach { unidad ->
+            val salida = "{\"explicacion\": \"La valoración requiere revisión profesional y no constituye una indicación: $unidad.\", \"recomendaciones\": []}"
+            val r = ValidadorSalida.validar(salida, "AMARILLO", datos)
+            assertFalse("unidad=$unidad", r.valido)
+            assertEquals("unidad=$unidad", "dosis_o_pauta", r.motivo)
+        }
+    }
+
     @Test fun fallback_por_cifra_no_presente() {
         val salida = "{\"explicacion\": \"El registro de 145 mmHg aparece en las tablas que reviso, pero los datos del dia no lo muestran y sin diagnostico no es una cifra.\", \"recomendaciones\": []}"
         val r = ValidadorSalida.validar(salida, "AMARILLO", datos)

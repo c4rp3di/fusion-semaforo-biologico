@@ -28,7 +28,7 @@ object ValidadorSalida {
 
     private val COLORES = mapOf("verde" to "VERDE", "amarillo" to "AMARILLO", "rojo" to "ROJO")
     private val REGEX_DOSIS =
-        Regex("(?i)\\b(mg|ml)\\b|gotas|comprimidos|cada\\s+\\d+\\s+horas")
+        Regex("(?i)\\b(mg|ml|g|mcg|ui)\\b|\\b(dosis|pauta)\\b|gotas|comprimidos|capsulas?|cada\\s+\\d+\\s+horas")
     private val REGEX_NO_LATINO =
         Regex("[\\u0400-\\u04FF\\u4E00-\\u9FFF\\u3040-\\u30FF\\uAC00-\\uD7AF]")
 
@@ -96,21 +96,24 @@ object ValidadorSalida {
         if (texto.isBlank())
             return Resultado(false, "explicacion_vacia", null, emptyList(), emptyList())
 
-        for (p in PROHIBIDAS) {
-            if (Regex("\\b" + Regex.escape(p) + "\\b").containsMatchIn(texto))
-                return Resultado(false, "termino_prohibido:$p", null, emptyList(), emptyList())
-        }
+        // Priorizar el motivo específico de dosis/unidad y después la
+        // cifra no respaldada; las prohibiciones generales se evalúan luego.
         if (REGEX_DOSIS.containsMatchIn(texto))
             return Resultado(false, "dosis_o_pauta", null, emptyList(), emptyList())
-
-        for ((palabra, nivelColor) in COLORES) {
-            if (Regex("\\b$palabra\\b").containsMatchIn(texto) && nivelColor != nivelAlerta)
-                return Resultado(false, "color_distinto_del_nivel:$palabra", null, emptyList(), emptyList())
-        }
 
         Regex("\\d+(?:[.,]\\d+)?").findAll(texto).forEach {
             if (it.value !in datosClave)
                 return Resultado(false, "cifra_no_presente_en_datos:" + it.value, null, emptyList(), emptyList())
+        }
+
+        for (p in PROHIBIDAS) {
+            if (Regex("\\b" + Regex.escape(p) + "\\b").containsMatchIn(texto))
+                return Resultado(false, "termino_prohibido:$p", null, emptyList(), emptyList())
+        }
+
+        for ((palabra, nivelColor) in COLORES) {
+            if (Regex("\\b$palabra\\b").containsMatchIn(texto) && nivelColor != nivelAlerta)
+                return Resultado(false, "color_distinto_del_nivel:$palabra", null, emptyList(), emptyList())
         }
 
         if (REGEX_NO_LATINO.containsMatchIn(texto))
