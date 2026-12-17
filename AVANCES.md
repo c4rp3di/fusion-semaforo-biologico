@@ -102,3 +102,6 @@
 - SHA-256: se guardará el hash realmente verificado en nuevas instalaciones. Para modelos instalados antes de esta mejora, el informe distingue hash esperado de hash verificado no registrado.
 - El botón antiguo queda etiquetado como diagnóstico de la última prueba MedPsy; el nuevo volcado general se integra en Ajustes Compose.
 - Implementación preparada: pendiente revisión de inserciones/diffs, commit agrupado y Run CI.
+
+- Run #108 (ID 50032999200): FAILURE en compileDebugKotlin. Causa única localizada en DiagnosticEventLog.kt:25: takeLast se aplicaba directamente a Sequence, que no ofrece esa operación. No se detectaron errores C++ en el resumen de fallos.
+- Corrección: materializar la secuencia de líneas con toList() antes de takeLast(200). Se agrupa la corrección y el registro del fallo en este commit antes de repetir CI.

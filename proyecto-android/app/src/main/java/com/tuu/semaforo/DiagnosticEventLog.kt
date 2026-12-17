@@ -22,7 +22,7 @@ object DiagnosticEventLog {
         if (appContext != null) return
         appContext = context.applicationContext
         val stored = appContext!!.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
-        if (!stored.isNullOrBlank()) stored.lineSequence().takeLast(MAX_EVENTS).forEach { line ->
+        if (!stored.isNullOrBlank()) stored.lineSequence().toList().takeLast(MAX_EVENTS).forEach { line ->
             val p = line.split('|')
             if (p.size == 6) entries.addLast(Entry(
                 p[0].toLongOrNull() ?: return@forEach, p[1], p[2], p[3], p[4], p[5].toLongOrNull() ?: 0L))
