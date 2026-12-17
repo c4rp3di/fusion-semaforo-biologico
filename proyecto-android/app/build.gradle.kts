@@ -38,6 +38,15 @@ android {
         }
     }
 
+    buildFeatures {
+        compose = true
+    }
+
+    composeOptions {
+        // Kotlin 1.9.24 requiere Compose Compiler 1.5.14.
+        kotlinCompilerExtensionVersion = "1.5.14"
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -49,6 +58,15 @@ kotlin {
 }
 
 dependencies {
+    // Bloque 5: Jetpack Compose (solo UI; sin dependencias de red en runtime).
+    implementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    debugImplementation("androidx.compose.ui:ui-tooling")
+
     // CameraX (bloque 3): motor de vision pasiva. Sin permiso INTERNET.
     implementation("androidx.camera:camera-camera2:1.3.4")
     implementation("androidx.camera:camera-lifecycle:1.3.4")
@@ -62,8 +80,6 @@ dependencies {
     implementation("androidx.camera:camera-view:1.3.4")
     // Bloque 3.5, modulo 3.1: clasificador local (sin modelo aun en assets)
     implementation("org.tensorflow:tensorflow-lite:2.14.0")
-    // ComponentActivity (LifecycleOwner) para las actividades satelite
-    implementation("androidx.activity:activity-ktx:1.9.2")
     // Bloque 4.0: pruebas unitarias del motor de triaje (locales, sin red)
     testImplementation("junit:junit:4.13.2")
     // Bloque 3.5, modulo 3.3: OCR offline (Tesseract nativo; sin red).
