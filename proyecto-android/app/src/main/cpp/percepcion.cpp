@@ -18,7 +18,7 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_com_tuu_semaforo_NativeIA_analizarAudio(JNIEnv * env, jobject, jshortArray jbuf) {
     const jsize n = env->GetArrayLength(jbuf);
     if (n <= 0) {
-        return env->NewStringUTF("{\"jitter\":0,\"shimmer\":0,\"hnr\":0,\"rms\":0}");
+        return env->NewStringUTF("{\"error\":\"audio_vacio\"}");
     }
     std::vector<short> pcm((size_t) n);
     env->GetShortArrayRegion(jbuf, 0, n, pcm.data());
@@ -85,6 +85,11 @@ Java_com_tuu_semaforo_NativeIA_analizarAudio(JNIEnv * env, jobject, jshortArray 
         }
     }
 
+    // Sin al menos dos ciclos sonoros no hay una estimación fiable de jitter/shimmer.
+    if (periods.size() < 2 || amps.size() < 2) {
+        return env->NewStringUTF("{\"error\":\"voz_insuficiente\"}");
+    }
+
     // 3) Jitter: desviacion media relativa del periodo entre ciclos sonoros.
     // 4) Shimmer: desviacion media relativa de la amplitud de pico.
     double meanPeriod = 0.0, meanAmp = 0.0;
@@ -120,7 +125,7 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_com_tuu_semaforo_NativeIA_analizarVision(JNIEnv * env, jobject,
         jfloatArray jgreen, jfloatArray jdark, jfloatArray jts, jint n) {
     if (n < 8) {
-        return env->NewStringUTF("{\"perclos\":0,\"tension\":0,\"vfc\":0}");
+        return env->NewStringUTF("{\"error\":\"captura_insuficiente\"}");
     }
     std::vector<float> g((size_t) n), d((size_t) n), t((size_t) n);
     env->GetFloatArrayRegion(jgreen, 0, n, g.data());

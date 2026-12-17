@@ -123,7 +123,7 @@ object VisionCapturer {
                         // ya desligado
                     }
                     pool.shutdown()
-                    val json = if (stamps.size < 2) {
+                    val json = if (stamps.size < 8) {
                         JSONObject().put("error", "captura_insuficiente").toString()
                     } else {
                         NativeIA.analizarVision(

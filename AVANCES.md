@@ -34,7 +34,9 @@
 - OCR queda provisional y solo se guarda tras confirmación explícita; campos no reconocidos son null, nunca cero; no se registra texto OCR en Logcat.
 - PercepcionService persiste métricas derivadas en BuzonCentral, elimina logs de JSON y borra buffers PCM tras analizarlos.
 - VisionCapturer devuelve errores explícitos ante fallos/capturas insuficientes, nunca métricas cero que pudieran parecer medidas válidas.
-- Pendiente: integrar Compose MainActivity, permisos solo al activar cada función, monitorización apagada por defecto y conexión de MedidasRepository/EvaluadorTriaje130.
+- Run #101: success. La captura local, persistencia cifrada, OCR con confirmación y eliminación de logs sensibles compilaron y pasaron los gates configurados.
+- Fase B2 en preparación: MedidasRepository reconstruye la última medida válida por variable desde eventos cifrados; EpisodiosRojoRepository conserva ROJO abierto hasta acuse más reevaluación válida no ROJA (o fallback de 24 h tras acuse), y conserva el chip durante 72 h tras cierre.
+- Se endurecen los resultados DSP: audio/visión insuficientes devuelven error explícito, nunca ceros que parezcan medidas.
 
 ## Límites de validación
 

@@ -183,7 +183,9 @@ private fun PanelScreen(
         item { Spacer(Modifier.height(8.dp)) }
         item { CabeceraPersistente(state) }
         if (state.nivel == NivelUi.DESACTUALIZADO) item { HeroDesactualizado() }
-        if (state.nivel == NivelUi.ROJO_RECIENTE) item { ChipRojoReciente(state.rojoRecienteHastaMs, state.numeroEmergencias, onEmergencias) }
+        if (state.rojoRecienteHastaMs?.let { it > System.currentTimeMillis() } == true) {
+            item { ChipRojoReciente(state.rojoRecienteHastaMs, state.numeroEmergencias, onEmergencias) }
+        }
         item { TarjetaNivel(state) }
         item { CoberturaCard(state) }
         if (state.confirmacionesPendientes.isNotEmpty()) item { ConfirmacionesCard(state.confirmacionesPendientes) }
@@ -379,7 +381,7 @@ private fun HistorialScreen(state: SemaforoUiState, modifier: Modifier, onExport
                 else OutlinedButton(onClick = { periodo = p }) { Text(p) }
             }
         }
-        if (state.nivel == NivelUi.ROJO_RECIENTE) {
+        if (state.rojoRecienteHastaMs?.let { it > System.currentTimeMillis() } == true) {
             ChipRojoReciente(state.rojoRecienteHastaMs, state.numeroEmergencias, onEmergencias)
         }
         if (eventosFiltrados.isEmpty()) {
@@ -459,13 +461,13 @@ private fun OnboardingScreen(
     }
     val anioValido = (anioNacimiento.toIntOrNull() ?: -1) in 1880..LocalDate.now().year
     val preguntas = listOf(
-        "dolor_toracico" to "¿Tienes dolor o presión en el pecho?",
-        "asimetria_facial" to "¿Notas asimetría repentina en la cara?",
-        "debilidad_brazo" to "¿Notas debilidad repentina en un brazo?",
-        "dificultad_habla" to "¿Tienes dificultad repentina para hablar?",
-        "infeccion_sospechada" to "¿Tienes una infección que te preocupe?",
-        "sangrado_activo" to "¿Tienes un sangrado activo?",
-        "reaccion_alergica_grave" to "¿Tienes una reacción alérgica grave?",
+        "sintoma_dolor_toracico" to "¿Tienes dolor o presión en el pecho?",
+        "sintoma_asimetria_facial" to "¿Notas asimetría repentina en la cara?",
+        "sintoma_debilidad_brazo" to "¿Notas debilidad repentina en un brazo?",
+        "sintoma_dificultad_habla" to "¿Tienes dificultad repentina para hablar?",
+        "sintoma_infeccion_sospechada" to "¿Tienes una infección que te preocupe?",
+        "sintoma_sangrado_activo" to "¿Tienes un sangrado activo?",
+        "sintoma_reaccion_alergica_grave" to "¿Tienes una reacción alérgica grave?",
         "toma_anticoagulantes" to "¿Tomas anticoagulantes?"
     )
     LazyColumn(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
