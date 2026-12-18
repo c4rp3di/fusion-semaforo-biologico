@@ -8,15 +8,16 @@ object EpisodiosRojoRepository {
     private const val MODULO = "episodio_rojo"
     private const val DIA_MS = 86_400_000L
     private const val VENTANA_RECIENTE_MS = 72 * DIA_MS
-    private const val FALLBACK_CIERRE_MS = DIA_MS
 
     data class Estado(
         val abierto: Boolean = false,
         val episodioId: String? = null,
         val abiertoDesdeMs: Long? = null,
         val acuseMs: Long? = null,
-        val cerradoMs: Long? = null,
-        val recienteHastaMs: Long? = null
+        val cierreMs: Long? = null,
+        val recienteHastaMs: Long? = null,
+        val tipoAcuse: String? = null,
+        val cerradoPor: String? = null
     )
 
     fun estado(context: Context, nowMs: Long = System.currentTimeMillis()): Estado {
@@ -28,22 +29,36 @@ object EpisodiosRojoRepository {
         return try {
             val json = JSONObject(ultimo.json)
             val id = json.optString("episodioId").takeIf { it.isNotBlank() }
+            val acuseEvento = if (id == null) null else eventos.asSequence()
+                .mapNotNull { runCatching { JSONObject(it.json) }.getOrNull() }
+                .firstOrNull { it.optString("tipo") == "acuse" && it.optString("episodioId") == id }
+            val acuseMs = acuseEvento?.optLong("timestampMs")
+            val tipoAcuse = acuseEvento?.optString("tipoAcuse")?.takeIf { it.isNotBlank() } ?: acuseEvento?.let { "LECTURA" }
             when (json.optString("estado")) {
-                "abierto" -> {
-                    val acuse = if (id == null) null else eventos.asSequence()
-                        .mapNotNull { runCatching { JSONObject(it.json) }.getOrNull() }
-                        .firstOrNull { it.optString("tipo") == "acuse" && it.optString("episodioId") == id }
-                        ?.optLong("timestampMs")
-                    Estado(true, id, json.optLong("timestampMs"), acuse)
-                }
+                "abierto" -> Estado(
+                    abierto = true,
+                    episodioId = id,
+                    abiertoDesdeMs = json.optLong("timestampMs"),
+                    acuseMs = acuseMs,
+                    tipoAcuse = tipoAcuse
+                )
                 "cerrado" -> {
-                    val cierre = json.optLong("timestampMs")
+                    val cierre = json.optLong("cierreMs", json.optLong("timestampMs"))
+                    val cerradoPor = json.optString("cerradoPor").takeIf { it.isNotBlank() }
+                        ?: when (json.optString("motivoCierre")) {
+                            "REEVALUACION_NO_ROJA" -> "REEVALUACION"
+                            "FALLBACK_24H_TRAS_ACUSE" -> "FALLBACK_24H"
+                            else -> null
+                        }
                     Estado(
                         abierto = false,
                         episodioId = id,
                         abiertoDesdeMs = json.optLong("abiertoDesdeMs").takeIf { it > 0L },
-                        cerradoMs = cierre,
-                        recienteHastaMs = (cierre + VENTANA_RECIENTE_MS).takeIf { it > nowMs }
+                        acuseMs = acuseMs,
+                        cierreMs = cierre,
+                        recienteHastaMs = (cierre + VENTANA_RECIENTE_MS).takeIf { it > nowMs },
+                        tipoAcuse = tipoAcuse,
+                        cerradoPor = cerradoPor
                     )
                 }
                 else -> Estado()
@@ -51,14 +66,15 @@ object EpisodiosRojoRepository {
         } catch (_: Exception) { Estado() }
     }
 
-    fun acusar(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean {
+    fun acusar(context: Context, nowMs: Long = System.currentTimeMillis(), tipoAcuse: String = "LECTURA"): Boolean {
         val actual = estado(context, nowMs)
         val id = actual.episodioId ?: return false
         if (!actual.abierto || actual.acuseMs != null) return false
         return BuzonCentral.insertar(
             context,
             JSONObject().put("modulo", MODULO).put("tipo", "acuse")
-                .put("episodioId", id).put("timestampMs", nowMs).toString()
+                .put("episodioId", id).put("timestampMs", nowMs)
+                .put("tipoAcuse", tipoAcuse.takeIf { it == "LECTURA" } ?: "LECTURA").toString()
         )
     }
 
@@ -86,15 +102,18 @@ object EpisodiosRojoRepository {
         }
         if (!actual.abierto) return actual
 
-        val reevaluacionNoRoja = evaluacionValida && nivel in setOf("VERDE", "AMARILLO")
-        val fallback24hTrasAcuse = actual.acuseMs?.let { nowMs - it >= FALLBACK_CIERRE_MS } == true
-        if (actual.acuseMs != null && (reevaluacionNoRoja || fallback24hTrasAcuse)) {
+        val decision = EpisodioRojoPolicy.decidirCierre(nivel, evaluacionValida, actual.acuseMs, nowMs)
+        if (decision != null) {
             BuzonCentral.insertar(
                 context,
                 JSONObject().put("modulo", MODULO).put("estado", "cerrado")
                     .put("episodioId", actual.episodioId).put("timestampMs", nowMs)
+                    .put("cierreMs", nowMs)
                     .put("abiertoDesdeMs", actual.abiertoDesdeMs ?: JSONObject.NULL)
-                    .put("motivoCierre", if (reevaluacionNoRoja) "REEVALUACION_NO_ROJA" else "FALLBACK_24H_TRAS_ACUSE")
+                    .put("acuseMs", actual.acuseMs ?: JSONObject.NULL)
+                    .put("tipoAcuse", actual.tipoAcuse ?: "LECTURA")
+                    .put("cerradoPor", decision.cerradoPor)
+                    .put("motivoCierre", decision.motivo)
                     .toString()
             )
             actual = estado(context, nowMs)

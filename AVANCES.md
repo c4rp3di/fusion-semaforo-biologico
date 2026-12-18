@@ -507,3 +507,13 @@ Informe aportado por el usuario desde la batería automática V1. Dispositivo Xi
 ### Regla de cierre
 
 Ningún bloque se marca CERRADO solo por existir una pantalla o compilar. Para los cierres sin dispositivo se exige CI verde, tests y documentación; las pruebas físicas se etiquetan separadamente.
+
+
+## Ciclo de vida ROJO — ampliación de contrato y tests — en CI
+
+- El estado persistido ahora incorpora explícitamente `tipoAcuse`, `acuseMs`, `cierreMs` y `cerradoPor`; los eventos antiguos se leen mediante compatibilidad con `timestampMs` y `motivoCierre`.
+- El acuse de la UI se registra como `tipoAcuse=LECTURA`.
+- La política pura separa decisión de cierre del motor clínico: requiere acuse; una reevaluación válida VERDE/AMARILLO gana al fallback si coinciden; si no hay reevaluación válida, el fallback se activa 24 h desde `acuseMs`.
+- Tests unitarios añadidos para ausencia de acuse, reevaluación, ROJO/invalidez, límite de 24 h y desempate.
+- SG-014-bis existente y sus tests de triaje no se han modificado. La UX específica de confirmación de anticoagulantes queda pendiente de integración en pantalla.
+- Estado del bloque: lógica pura y persistencia de campos implementadas; cierre completo pendiente de CI verde, tests adicionales de reconstrucción de eventos y UX SG-014-bis.
