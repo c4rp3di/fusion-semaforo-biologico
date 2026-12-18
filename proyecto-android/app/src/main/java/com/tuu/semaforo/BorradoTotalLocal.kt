@@ -44,8 +44,10 @@ internal object BorradoTotalLocal {
                 "cache" to { borrarContenido(app.cacheDir) },
                 "no_backup" to { borrarContenido(app.noBackupFilesDir) },
                 "archivos_externos_de_app" to {
-                    borrarContenido(app.getExternalFilesDir(null)) &&
-                        borrarContenido(app.externalCacheDir)
+                    var correcto = true
+                    if (!borrarContenido(app.getExternalFilesDir(null))) correcto = false
+                    if (!borrarContenido(app.externalCacheDir)) correcto = false
+                    correcto
                 },
                 "diagnosticos" to { DiagnosticEventLog.borrar(app) }
             )
