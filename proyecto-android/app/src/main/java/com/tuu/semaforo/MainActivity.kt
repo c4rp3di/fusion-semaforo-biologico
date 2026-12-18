@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
     private val executor = Executors.newSingleThreadExecutor()
     private val medPsyExecutor = Executors.newSingleThreadExecutor()
     private val cancelarMedPsy = AtomicBoolean(false)
-    private val medPsyStopReason = AtomicInteger(0) // 0=ninguna, 1=usuario, 2=timeout
+    private val medPsyStopReason = AtomicInteger(0) // 0=ninguna, 1=usuario, 2=timeout, 3=finalizada
     private val medPsyTimeoutExecutor = Executors.newSingleThreadScheduledExecutor()
     @Volatile private var medPsyTimeoutTask: ScheduledFuture<*>? = null
     @Volatile private var medPsyRunning = false
@@ -273,6 +273,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                medPsyStopReason.compareAndSet(0, 3)
                 medPsyTimeoutTask?.cancel(false)
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {

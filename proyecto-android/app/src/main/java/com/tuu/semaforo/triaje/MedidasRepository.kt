@@ -116,7 +116,7 @@ object MedidasRepository {
      * Las medidas caducadas se exponen solo como metadato de presentación.
      * Nunca se reenvían al motor: `vigentes` conserva la selección histórica.
      */
-    fun cargarSnapshot(
+    internal fun cargarSnapshot(
         context: Context,
         nowMs: Long = System.currentTimeMillis(),
         elapsedRealtimeMs: Long = SystemClock.elapsedRealtime(),

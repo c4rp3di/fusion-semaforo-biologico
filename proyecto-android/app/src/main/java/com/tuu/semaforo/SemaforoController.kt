@@ -10,6 +10,7 @@ import com.tuu.semaforo.medpsy.ModelInstaller
 import com.tuu.semaforo.triaje.MedidasRepository
 import com.tuu.semaforo.ui.EventoHistorialUi
 import com.tuu.semaforo.ui.NivelUi
+import com.tuu.semaforo.ui.NivelUiPolicy
 import com.tuu.semaforo.ui.PuntoTendenciaUi
 import com.tuu.semaforo.ui.SemaforoUiState
 import org.json.JSONObject
