@@ -636,7 +636,7 @@ Esta sección complementa la arquitectura objetivo; para el detalle histórico y
 
 - **MedPsy / hilos:** Vulkan con 8 hilos es el valor predeterminado del perfil probado. La decisión se apoya en seis inferencias físicas en Xiaomi 13T Pro (tres por perfil, 6 frente a 8 hilos); no se extrapola a otros dispositivos y no se reabre la línea de rendimiento en esta fase. El guard de código fuente del default también pasó CI.
 - **UX de explicación MedPsy:** texto fijo básico disponible sin esperar al modelo; explicación completa con aviso de duración; cancelación nativa; salida cruda bajo control explícito. La corrección que bloquea una segunda petición mientras la cancelación termina pasó la suite de CI. La latencia y la cancelación real siguen pendientes de comprobación física.
-- **Política de ciclo ROJO:** se persisten los metadatos de acuse/cierre y existe una política pura con prioridad de reevaluación válida frente al fallback cuando coinciden. Las pruebas unitarias de esta política pasaron CI. Esto no significa que toda la UX del episodio esté cerrada.
+- **Ciclo ROJO:** los metadatos y la política pura pasaron CI #148; la UX SG-014-bis, CI #151; la reconstrucción determinista de eventos, CI #152. La lectura desempata por ID y vincula los acuses por `episodioId`. El ciclo sigue parcial porque falta conservar/verificar el conjunto completo de reglas disparadoras originales en la reevaluación.
 
 ### Implementación parcial o ausente
 
