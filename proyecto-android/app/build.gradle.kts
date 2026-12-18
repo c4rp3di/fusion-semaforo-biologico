@@ -82,6 +82,8 @@ dependencies {
     implementation("org.tensorflow:tensorflow-lite:2.14.0")
     // Bloque 4.0: pruebas unitarias del motor de triaje (locales, sin red)
     testImplementation("junit:junit:4.13.2")
+    // Solo tests locales: la APK sigue usando el org.json de Android.
+    testImplementation("org.json:json:20250517")
     // Bloque 3.5, modulo 3.3: OCR offline (Tesseract nativo; sin red).
     // Bloque 3.5, modulo 3.3: OCR offline (Tesseract nativo; sin red).
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
