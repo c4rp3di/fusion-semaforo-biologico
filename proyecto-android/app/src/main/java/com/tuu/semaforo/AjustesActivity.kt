@@ -305,9 +305,9 @@ class AjustesActivity : Activity() {
                     } catch (t: Throwable) {
                         informe.append("estado=ERROR; tipo=").append(t.javaClass.simpleName)
                             .append("; mensaje=").append(t.message ?: "sin detalle").append('\n')
-                        synchronized(NativeIA.engineSessionLock) {
-                            try { NativeIA.freeEngine() } catch (_: Throwable) { }
-                        }
+                        // MedPsyExplainer owns the native session and always releases
+                        // the engine in its finally block after a successful init.
+                        // Do not call freeEngine() again from the benchmark catch.
                     }
                     informe.append('\n')
                 }
@@ -315,9 +315,9 @@ class AjustesActivity : Activity() {
                 informe.append("\nERROR_GENERAL=").append(t.javaClass.simpleName)
                     .append("; mensaje=").append(t.message ?: "sin detalle").append('\n')
             } finally {
-                // Restaurar siempre el perfil de producción y liberar recursos.
+                // MedPsyExplainer owns engine teardown. Restore only the normal
+                // profile here; a second freeEngine() would double-release the backend.
                 synchronized(NativeIA.engineSessionLock) {
-                    try { NativeIA.freeEngine() } catch (_: Throwable) { }
                     try { NativeIA.configureBenchmark(99, 0, 2048, false) } catch (_: Throwable) { }
                 }
             }
