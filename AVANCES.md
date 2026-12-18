@@ -377,3 +377,24 @@ No se declara resuelto el rendimiento ni se atribuye el cuello de botella a CPU/
 
 
 - Ajuste adicional en commit `548c1e5b0fd7abaeb350d0a5f333fe023ed4871a`: pantalla permanece activa durante la batería, barra de progreso refleja el perfil en curso, estado térmico se registra también al finalizar cada inferencia y la restauración de configuración JNI queda protegida ante errores de enlace. Run #132 (ID `50165878205`) encolado/en curso al registrar; no hay resultado CI todavía.
+
+
+## Benchmark MedPsy real en Xiaomi 13T Pro — 18-12-2026
+
+Informe aportado por el usuario desde la batería automática V1. Dispositivo Xiaomi 23078PND5G, Android API 35. Modelo `medpsy-1.7b-q4_k_m-imat.gguf`, SHA256 esperado coincide con el configurado. Caso sintético sepsis, prompt de 346 tokens, contexto 2048, greedy, máximo 256 tokens. Estado térmico Android 0 al inicio y final de los cinco perfiles. Todas las inferencias terminaron EOG, fuente MEDPSY, sin fallback ni error.
+
+| Perfil | Inferencia ms | tok/s | tokens generados | capas GPU |
+|---|---:|---:|---:|---:|
+| CPU 4 hilos | 741074 | 0.183517 | 136 | 0 |
+| Vulkan 4 hilos | 63296 | 1.29551 | 82 | 29 |
+| CPU 6 hilos | 262224 | 0.312714 | 82 | 0 |
+| Vulkan 6 hilos | 55733 | 1.4713 | 82 | 29 |
+| Vulkan 4 hilos F16 OFF | 65377 | 1.25426 | 82 | 29 |
+
+- Mejor resultado medido: Vulkan 6 hilos, F16 normal, 1.4713 tok/s y 55.7 s de inferencia. Mejora ~13.6% frente a Vulkan 4 hilos (1.29551 tok/s), ~4.70x frente a CPU 6 hilos y ~8.02x frente a CPU 4 hilos.
+- F16 OFF no ayuda: Vulkan 4 hilos F16 OFF queda ~3.2% por debajo de Vulkan 4 hilos normal.
+- Vulkan real confirmado en ambas ejecuciones: 29 capas offloaded / 29 reportadas, buffer Vulkan visto, dispositivo Mali-G715-Immortalis MC11.
+- CPU 4 hilos muestra anomalía de duración (741 s frente a 262 s con 6 hilos) y generó 136 tokens frente a 82 en los otros perfiles. Aunque el prompt y caso eran iguales, la salida greedy varió en longitud entre backends; la comparación tok/s es útil pero no garantiza igualdad de contenido/trabajo generado. Conviene conservar esta observación y repetir el perfil CPU 4 si vuelve a ser relevante.
+- No se cambia todavía la configuración de producción: el benchmark es diagnóstico y el ganador es candidato a validar, no prueba suficiente para alterar defaults.
+- Siguiente experimento recomendado: repetir Vulkan 6 hilos y Vulkan 4 hilos normal 3 veces con orden alternado, mismo caso, para medir dispersión y confirmar que la ventaja se mantiene. Después validar calidad/validador con las salidas generadas, sin relajar reglas ni modificar motor determinista.
+- CI de la batería automática: Run #131 ID `50165789840` SUCCESS y Run #132 ID `50165878205` SUCCESS, ambos comprobados en GitHub. La prueba anterior en Xiaomi corresponde al usuario; no confundir CI con validación en dispositivo.
