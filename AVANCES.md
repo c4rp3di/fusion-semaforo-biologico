@@ -422,7 +422,7 @@ Informe aportado por el usuario desde la batería automática V1. Dispositivo Xi
 - JNI registra la configuración activa (GPU, hilos, contexto y F16). Si se solicita reutilizar un motor ya activo con una configuración distinta, rechaza la operación con ENGINE_CONFIG_MISMATCH en lugar de devolver éxito silenciosamente. El snapshot incorpora hilos activos y solicitados.
 - Nueva validación BenchmarkIntegrity: exige snapshot tomado con motor/backend activos, plantilla y no-think confirmados, Vulkan y offload completo, EOG, ausencia de error, tokens y TPS válidos, y coincidencia exacta de hilos solicitados/efectivos. Una repetición inválida se muestra como INVALIDO_INTEGRIDAD y queda excluida de medias/rankings.
 - Tests añadidos: snapshot íntegro, mismatch de hilos, snapshot post-liberación y offload Vulkan incompleto. No se modifican el motor determinista, Safety Gate, validador clínico, modelo ni parámetros de producción; el perfil de trabajo se mantiene Vulkan 6 hilos.
-- Estado de este commit: pendiente de CI. CI deberá compilar Kotlin/C++, ejecutar la suite y pasar los gates zero-network antes de entregar el APK. Aún no hay prueba real en Xiaomi de esta instrumentación.
+- Estado CI de esta revisión: superado en Run #138 (compilación Kotlin/C++, suite unitaria y gates zero-network). Aún no hay prueba real en Xiaomi de esta instrumentación.
 
 
 - Revisión previa al primer CI: se endureció además la admisión de resultados para exigir fuente MEDPSY (un JSON nativo EOG no basta si el validador de salida terminó en fallback). La limpieza del motor en la ruta catch del benchmark también usa el bloqueo de sesión compartido.
