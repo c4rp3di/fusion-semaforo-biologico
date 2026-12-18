@@ -426,3 +426,5 @@ Informe aportado por el usuario desde la batería automática V1. Dispositivo Xi
 
 
 - Revisión previa al primer CI: se endureció además la admisión de resultados para exigir fuente MEDPSY (un JSON nativo EOG no basta si el validador de salida terminó en fallback). La limpieza del motor en la ruta catch del benchmark también usa el bloqueo de sesión compartido.
+
+- Ajuste de ciclo de vida antes de cerrar CI: el explicador solo llama a freeEngine() si initEngine() devolvió éxito. Los fallos de inicialización ya limpian los recursos parciales en JNI; así se evita una segunda llamada a llama_backend_free() tras un init fallido. Los fallos posteriores a una carga correcta (incluida plantilla vacía) sí liberan siempre el motor.

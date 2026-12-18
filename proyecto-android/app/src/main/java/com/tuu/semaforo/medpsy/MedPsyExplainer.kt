@@ -122,11 +122,11 @@ class MedPsyExplainer {
         var cargaMs = 0L
         var inferenciaMs = 0L
         var snapshot: String? = null
-        var motorIntentado = false
+        var motorInicializado = false
         try {
             val inicioCarga = System.nanoTime()
-            motorIntentado = true
             val inicializado = NativeIA.initEngine(ruta)
+            motorInicializado = inicializado
             cargaMs = (System.nanoTime() - inicioCarga) / 1_000_000L
             if (!inicializado) {
                 snapshot = runCatching { NativeIA.diagnosticoNativo() }.getOrNull()
@@ -159,7 +159,7 @@ class MedPsyExplainer {
             fallback(r, "excepcion:" + e.javaClass.simpleName, cargaMs = cargaMs,
                 inferenciaMs = inferenciaMs, diagnosticoNativo = snapshot)
         } finally {
-            if (motorIntentado) runCatching { NativeIA.freeEngine() }
+            if (motorInicializado) runCatching { NativeIA.freeEngine() }
         }
     }
 }
