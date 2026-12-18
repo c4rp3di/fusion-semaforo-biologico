@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
     private var uiState by mutableStateOf(SemaforoUiState())
     private var accionPendiente: String? = null
     private val executor = Executors.newSingleThreadExecutor()
+    private val borradoTotalEnCurso = AtomicBoolean(false)
     private val medPsyExecutor = Executors.newSingleThreadExecutor()
     private val cancelarMedPsy = AtomicBoolean(false)
     private val medPsyStopReason = AtomicInteger(0) // 0=ninguna, 1=usuario, 2=timeout, 3=finalizada
@@ -164,6 +165,34 @@ class MainActivity : ComponentActivity() {
                     onCopiarDiagnostico = ::copiarVolcadoDiagnostico,
                     onExportarDiagnostico = {
                         if (!uiState.diagnosticoTexto.isNullOrBlank()) diagnosticoLauncher.launch("Semaforo-Biologico-Diagnostico.txt")
+                    },
+                    onBorrarDatos = {
+                        if (borradoTotalEnCurso.compareAndSet(false, true)) {
+                            executor.execute {
+                                val resultado = runCatching {
+                                    BorradoTotalLocal.ejecutar(applicationContext)
+                                }.getOrElse {
+                                    BorradoTotalCoordinator.Resultado(false, listOf("error_general"))
+                                }
+                                runOnUiThread {
+                                    if (resultado.completado) {
+                                        Toast.makeText(this, "Datos locales borrados. Reiniciando…", Toast.LENGTH_LONG).show()
+                                        val reinicio = Intent(this, MainActivity::class.java).apply {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                                        }
+                                        startActivity(reinicio)
+                                        finish()
+                                    } else {
+                                        borradoTotalEnCurso.set(false)
+                                        Toast.makeText(
+                                            this,
+                                            "Borrado parcial. Pasos pendientes: ${resultado.fallos.joinToString()}",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                            }
+                        }
                     },
                     onExplicacionBasica = ::mostrarExplicacionBasica,
                     onGenerarExplicacionCompleta = ::generarExplicacionCompleta,

@@ -27,6 +27,19 @@ object ModelInstaller {
     fun sha256Verificado(context: Context): String? = metadata(context).getString("model_sha256", null)
     fun verificadoEnMs(context: Context): Long = metadata(context).getLong("model_verified_at_ms", 0L)
 
+    /** Elimina modelo, instalación parcial y metadatos de verificación. */
+    fun eliminarModelo(context: Context): Boolean {
+        var correcto = true
+        listOf(
+            File(context.filesDir, DESTINO),
+            File(context.filesDir, DESTINO + ".part")
+        ).forEach { fichero ->
+            if (fichero.exists() && !fichero.delete()) correcto = false
+        }
+        val metadataOk = runCatching { metadata(context).edit().clear().commit() }.getOrDefault(false)
+        return correcto && metadataOk
+    }
+
     fun instalar(context: Context, uri: Uri, sha256Esperado: String, progreso: (Int) -> Unit): Resultado {
         val tmp = File(context.filesDir, DESTINO + ".part")
         val dest = File(context.filesDir, DESTINO)

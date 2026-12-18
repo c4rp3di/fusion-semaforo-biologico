@@ -118,7 +118,8 @@ fun SemaforoApp(
     onExplicacionBasica: () -> Unit,
     onGenerarExplicacionCompleta: () -> Unit,
     onCancelarExplicacion: () -> Unit,
-    onToggleSalidaCruda: (Boolean) -> Unit
+    onToggleSalidaCruda: (Boolean) -> Unit,
+    onBorrarDatos: () -> Unit
 ) {
     var seccion by rememberSaveable { mutableStateOf(SeccionUi.PANEL) }
     var mostrarAcuse by remember { mutableStateOf(false) }
@@ -160,7 +161,7 @@ fun SemaforoApp(
                         state, Modifier.fillMaxSize(), onMonitorizacionChange,
                         onInstalarModelo, onAbrirEmergencias,
                         onNumeroEmergenciasChange,
-                        onGenerarDiagnostico, onCopiarDiagnostico, onExportarDiagnostico
+                        onGenerarDiagnostico, onCopiarDiagnostico, onExportarDiagnostico, onBorrarDatos
                     )
                 }
             }
@@ -240,8 +241,8 @@ private fun CabeceraPersistente(state: SemaforoUiState) {
             Text(state.estadoServicio, style = MaterialTheme.typography.labelSmall)
         }
     }
-}
 
+}
 @Composable
 private fun BannerRojo(
     numero: String,
@@ -569,8 +570,11 @@ private fun AjustesScreen(
     onNumeroEmergenciasChange: (String) -> Unit,
     onGenerarDiagnostico: () -> Unit,
     onCopiarDiagnostico: () -> Unit,
-    onExportarDiagnostico: () -> Unit
+    onExportarDiagnostico: () -> Unit,
+    onBorrarDatos: () -> Unit
 ) {
+    var mostrarAvisoBorrado by remember { mutableStateOf(false) }
+    var confirmarBorrado by remember { mutableStateOf(false) }
     LazyColumn(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text("Ajustes", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
         item {
@@ -612,7 +616,13 @@ private fun AjustesScreen(
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Privacidad y datos locales", fontWeight = FontWeight.Bold)
-                    Text("La gestión completa y el borrado total aún no están disponibles desde esta pantalla. Esta nota no ejecuta ninguna acción ni modifica tus datos.")
+                    Text(
+                        "El borrado total elimina historial cifrado, clave de Keystore, modelo local, diagnósticos, preferencias, caché y archivos propios de la aplicación. No elimina documentos que hayas exportado fuera de su almacenamiento.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Button(onClick = { mostrarAvisoBorrado = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Borrar todos los datos locales")
+                    }
                 }
             }
         }
@@ -638,6 +648,45 @@ private fun AjustesScreen(
         item { Text("Modo ampliado: desactivado por defecto.", style = MaterialTheme.typography.bodySmall) }
         item { Spacer(Modifier.height(80.dp)) }
     }
+
+    if (mostrarAvisoBorrado) {
+        AlertDialog(
+            onDismissRequest = { mostrarAvisoBorrado = false },
+            title = { Text("Borrado total de datos locales") },
+            text = {
+                Text(
+                    "Esta acción es irreversible. Se eliminarán la base cifrada y su clave, el modelo MedPsy, el historial, los diagnósticos, las preferencias y los archivos internos de la aplicación. Los documentos exportados manualmente a otras ubicaciones no se pueden borrar desde aquí."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    mostrarAvisoBorrado = false
+                    confirmarBorrado = true
+                }) { Text("Continuar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { mostrarAvisoBorrado = false }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    if (confirmarBorrado) {
+        AlertDialog(
+            onDismissRequest = { confirmarBorrado = false },
+            title = { Text("Confirmación final") },
+            text = { Text("¿Borrar permanentemente todos los datos locales de Semáforo Biológico? La aplicación se reiniciará sin el perfil ni el modelo instalados.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmarBorrado = false
+                    onBorrarDatos()
+                }) { Text("Borrar permanentemente") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmarBorrado = false }) { Text("Cancelar") }
+            }
+        )
+    }
+
 }
 
 private fun textoNivel(nivel: NivelUi): String = when (nivel) {
@@ -649,6 +698,7 @@ private fun textoNivel(nivel: NivelUi): String = when (nivel) {
     NivelUi.DESACTUALIZADO -> "DESACTUALIZADO"
     NivelUi.ROJO_RECIENTE -> "ROJO reciente"
     NivelUi.ABSTENCION_MENOR -> "Abstención por edad"
+
 }
 
 

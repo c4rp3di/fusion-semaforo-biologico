@@ -115,6 +115,47 @@ object BuzonCentral {
         return d
     }
 
+
+    /**
+     * Cierra y elimina la base SQLCipher, sus sidecars, la clave envuelta y
+     * el alias Android Keystore. No registra contenido clínico en Logcat.
+     */
+    @Synchronized
+    fun borrarTodo(context: Context): Boolean {
+        var correcto = true
+        try {
+            db?.close()
+        } catch (_: Exception) {
+            correcto = false
+        } finally {
+            db = null
+        }
+
+        val fichero = context.getDatabasePath("eventos.db")
+        try {
+            if (fichero.exists() && !context.deleteDatabase("eventos.db") && fichero.exists()) {
+                correcto = false
+            }
+        } catch (_: Exception) {
+            correcto = false
+        }
+        listOf("-wal", "-shm", "-journal").forEach { sufijo ->
+            val sidecar = File(fichero.absolutePath + sufijo)
+            if (sidecar.exists() && !sidecar.delete()) correcto = false
+        }
+
+        val ficheroClave = File(context.filesDir, FICHERO_CLAVE)
+        if (ficheroClave.exists() && !ficheroClave.delete()) correcto = false
+
+        try {
+            val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            if (ks.containsAlias(ALIAS)) ks.deleteEntry(ALIAS)
+        } catch (_: Exception) {
+            correcto = false
+        }
+        return correcto
+    }
+
     /** Frase del volumen: 32 bytes aleatorios envueltos con AES-GCM de Keystore. */
     private fun frase(context: Context): ByteArray {
         val f = File(context.filesDir, FICHERO_CLAVE)
