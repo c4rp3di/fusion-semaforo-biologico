@@ -478,3 +478,32 @@ Informe aportado por el usuario desde la batería automática V1. Dispositivo Xi
 - Commit del cambio de configuración: bd1b87eb1a5c4d4e0d2ad6a06520d0d895211618. CI de este commit pendiente de verificación.
 - La propuesta UX para tiempos largos (explicación cancelable, texto fijo rápido y explicación completa con aviso de duración) queda como mejora pendiente, no implementada ni validada.
 - Cierre de la línea de rendimiento: el siguiente trabajo se centra en auditoría end-to-end de la aplicación en el Xiaomi: onboarding → datos → evaluación determinista → resultado → historial. CI verde no sustituye esa prueba física; el estado del flujo debe clasificarse con evidencia como funcional, parcial, simulado o pendiente.
+
+ 
+## Matriz de cierre solicitada — estado de trabajo sin dispositivo
+
+| Bloque | Estado actual | Criterio pendiente |
+|---|---|---|
+| MedPsy 6 vs 8 | CERRADO por benchmark físico aportado; 8 hilos adoptado en código | CI del cambio y prueba de carga normal en Xiaomi quedan por confirmar |
+| UX MedPsy (básica/completa/cancelar/diagnóstico) | ABIERTO | Implementación + tests de estados + CI |
+| Integración pantallas/ViewModels/repositorios | PARCIAL | Conectar o deshabilitar honestamente acciones sin implementación; tests de navegación y persistencia |
+| Ciclo ROJO/reevaluación | PARCIAL | Tests de acuse/cierre/desempate/fallback/SG-014-bis y UX |
+| Estados UI obligatorios | PARCIAL | Cobertura automatizada Compose/Robolectric |
+| Historial/tendencias/PDF | PARCIAL | Conexión lógica y tests de generación |
+| OCR/BLE | PARCIAL | Persistencia/mocks en CI; hardware en cola de dispositivo |
+| Borrado total | PENDIENTE de auditoría | Test de borrado de BD, modelo, historial y ajustes |
+| Textos fijos/validador/chat | PARCIAL | Cobertura exhaustiva y prueba de inmutabilidad del nivel |
+| Parser MedPsy | PARCIAL | Casos simulados solicitados y CI |
+| Documentación/matriz | EN CURSO | Sincronizar README, PLAN y AVANCES al cerrar bloques |
+
+### Cola exclusiva de validación en dispositivo (no ejecutar en esta fase)
+
+- Recorrido real Xiaomi: onboarding → datos → evaluación → resultado → historial.
+- ROJO real: banner 112, episodio abierto, acuse y cierre por reevaluación.
+- OCR/BLE contra hardware real.
+- Cámara/micrófono reales, permisos y borrado efectivo.
+- Revisión de salida cruda y calidad de MedPsy en el dispositivo.
+
+### Regla de cierre
+
+Ningún bloque se marca CERRADO solo por existir una pantalla o compilar. Para los cierres sin dispositivo se exige CI verde, tests y documentación; las pruebas físicas se etiquetan separadamente.
