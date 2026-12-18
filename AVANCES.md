@@ -439,3 +439,11 @@ Informe aportado por el usuario desde la batería automática V1. Dispositivo Xi
 - Alcance de validación: este CI demuestra compilación, tests y auditoría de red del APK. No demuestra todavía rendimiento, estabilidad de inferencia ni coincidencia real de hilos en el Xiaomi 13T Pro; la batería V3 de seis inferencias deberá ejecutarse en el dispositivo después de instalar esta versión.
 
 - APK extraído del artefacto #138 y verificado por SHA-256 local: e853fc59be0294698255a1fbb34df95b6fb497cbbbc9411b67870885337930fb. Archivo directo preparado para instalación en el Xiaomi.
+
+
+## Ajuste de liberación nativa del benchmark — 18-12-2026
+
+- Revisión adicional de los puntos de uso de NativeIA: PercepcionService, VoiceAnalysisActivity, VisionCapturer y AudioClinicoActivity solo llaman a los analizadores DSP de audio/visión; no inicializan ni liberan el motor generativo MedPsy.
+- Detectada doble liberación en AjustesActivity: MedPsyExplainer ya es propietario del ciclo de vida y ejecuta freeEngine() en finally tras una inicialización correcta, pero el catch y el finally externos de la batería volvían a llamar freeEngine(). En JNI, freeEngine() invocaba llama_backend_free() incluso cuando el contexto ya estaba liberado. Se elimina la liberación duplicada; MedPsyExplainer mantiene la propiedad del motor y AjustesActivity restaura únicamente el perfil normal 99/0/2048/F16 normal.
+- Se mantiene el bloqueo compartido engineSessionLock alrededor de configuración + explicación + snapshot. No se modifican Vulkan 6 hilos provisional, motor determinista, Safety Gate, validador clínico ni modelo.
+- Commit de corrección: 44b6a4cc44644a189a668362054ac23fbc61f941. CI pendiente de ejecución/verificación; no instalar hasta confirmar el resultado. La prueba real de la batería V3 sigue pendiente en Xiaomi.
