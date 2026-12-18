@@ -193,13 +193,13 @@ class AjustesActivity : Activity() {
         val nombre: String,
         val gpuLayers: Int,
         val threads: Int,
-        val disableF16: Boolean = false
+        val repeticion: Int
     )
 
     /**
-     * Ejecuta la matriz completa en serie. Cada inferencia crea y libera el
-     * motor, por lo que la configuración JNI se aplica antes de cada carga.
-     * El prompt/caso ResultadoTriaje se construye una sola vez y se reutiliza.
+     * Repite Vulkan 4/6 hilos tres veces, alternando el orden por parejas.
+     * Cada inferencia crea y libera el motor; la configuración se aplica antes
+     * de cada carga. El mismo caso ResultadoTriaje se reutiliza en las seis.
      */
     private fun ejecutarBateria(salida: TextView) {
         if (pruebaEnCurso) return
@@ -208,12 +208,15 @@ class AjustesActivity : Activity() {
             return
         }
 
+        // Tres repeticiones por configuración. El orden de cada pareja se
+        // alterna para compensar calentamiento/deriva temporal: (4,6),(6,4),(4,6).
         val perfiles = listOf(
-            PerfilBenchmark("CPU_4_HILOS", 0, 4),
-            PerfilBenchmark("VULKAN_4_HILOS", 99, 4),
-            PerfilBenchmark("CPU_6_HILOS", 0, 6),
-            PerfilBenchmark("VULKAN_6_HILOS", 99, 6),
-            PerfilBenchmark("VULKAN_4_HILOS_F16_OFF", 99, 4, true)
+            PerfilBenchmark("VULKAN_4_HILOS", 99, 4, 1),
+            PerfilBenchmark("VULKAN_6_HILOS", 99, 6, 1),
+            PerfilBenchmark("VULKAN_6_HILOS", 99, 6, 2),
+            PerfilBenchmark("VULKAN_4_HILOS", 99, 4, 2),
+            PerfilBenchmark("VULKAN_4_HILOS", 99, 4, 3),
+            PerfilBenchmark("VULKAN_6_HILOS", 99, 6, 3)
         )
         pruebaEnCurso = true
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -222,21 +225,22 @@ class AjustesActivity : Activity() {
         btnBateria.isEnabled = false
         btnCopiar.isEnabled = false
         diagnostico.setLength(0)
-        salida.text = "Preparando batería de 5 pruebas…\nNo cierres la aplicación ni cambies de pantalla."
+        salida.text = "Preparando batería de 6 inferencias Vulkan…\nNo cierres la aplicación ni cambies de pantalla."
 
         Thread {
             val inicioTotal = SystemClock.elapsedRealtime()
             val informe = StringBuilder()
-            val resultadosVelocidad = mutableListOf<Pair<String, Double>>()
+            val resultadosVelocidad = mutableListOf<Triple<String, Int, Double>>()
             val power = getSystemService(POWER_SERVICE) as PowerManager
             val caso = casoEjemplo(false) // mismo ResultadoTriaje para las cinco inferencias
-            informe.append("SEMAFORO_BIOLOGICO_MEDPSY_BENCHMARK_V1\n")
+            informe.append("SEMAFORO_BIOLOGICO_MEDPSY_BENCHMARK_V2_REPETICIONES\n")
             informe.append("fecha_epoch_ms=").append(System.currentTimeMillis()).append('\n')
             informe.append("modelo=").append(MedPsyExplainer.MODELO).append('\n')
             informe.append("modelo_sha256_esperado=").append(MedPsyExplainer.SHA256_ESPERADO).append('\n')
             informe.append("dispositivo=").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n')
             informe.append("android_api=").append(Build.VERSION.SDK_INT).append('\n')
-            informe.append("caso_prueba=sepsis_ejemplo_sintetico; mismo ResultadoTriaje y prompt en las cinco ejecuciones\n")
+            informe.append("caso_prueba=sepsis_ejemplo_sintetico; mismo ResultadoTriaje y prompt en las seis ejecuciones\n")
+            informe.append("diseno=3 repeticiones por perfil; orden alternado (4,6),(6,4),(4,6); pausa 5s entre inferencias\n")
             informe.append("contexto=2048; max_tokens=").append(MedPsyExplainer.N_PREDICT_EXPLICADOR).append("; muestreo=greedy\n")
             informe.append("nota=No se incluyen medidas, prompt, respuesta cruda ni historial clinico.\n\n")
 
@@ -261,10 +265,10 @@ class AjustesActivity : Activity() {
 
                     val inicioPerfil = SystemClock.elapsedRealtime()
                     informe.append("PERFIL ").append(perfil.nombre).append('\n')
-                    informe.append("backend_solicitado=").append(if (perfil.gpuLayers == 0) "CPU" else "Vulkan")
+                    informe.append("repeticion=").append(perfil.repeticion).append('\n')
+                    informe.append("backend_solicitado=Vulkan")
                         .append("; gpu_layers_solicitadas=").append(perfil.gpuLayers)
-                        .append("; hilos_solicitados=").append(perfil.threads)
-                        .append("; f16_desactivado=").append(perfil.disableF16).append('\n')
+                        .append("; hilos_solicitados=").append(perfil.threads).append('\n')
                     informe.append("thermal_status_inicio=").append(thermal).append('\n')
 
                     try {
@@ -287,7 +291,7 @@ class AjustesActivity : Activity() {
                             .append("; generated_tokens=").append(gen.optInt("generated_tokens", -1))
                             .append("; effective_threads=").append(gen.optInt("effective_threads", -1)).append('\n')
                         val tps = gen.optDouble("tokens_per_second", -1.0)
-                        if (tps > 0.0) resultadosVelocidad.add(perfil.nombre to tps)
+                        if (tps > 0.0) resultadosVelocidad.add(Triple(perfil.nombre, perfil.repeticion, tps))
                         informe.append("prompt_eval_ms=").append(gen.optDouble("prompt_eval_ms", -1.0))
                             .append("; generation_compute_ms=").append(gen.optDouble("generation_compute_ms", -1.0))
                             .append("; sampling_ms=").append(gen.optDouble("sampling_ms", -1.0))
@@ -317,15 +321,40 @@ class AjustesActivity : Activity() {
                 try { NativeIA.configureBenchmark(99, 0, 2048, false) } catch (_: Throwable) { }
             }
 
-            informe.append("RESUMEN_VELOCIDAD_TOKENS_S\n")
+            informe.append("RESUMEN_ESTADISTICO_POR_PERFIL\n")
             if (resultadosVelocidad.isEmpty()) {
                 informe.append("Sin velocidades válidas para comparar.\n")
             } else {
-                resultadosVelocidad.sortedByDescending { it.second }.forEachIndexed { i, item ->
-                    informe.append(i + 1).append(". ").append(item.first).append(" = ")
-                        .append(String.format(java.util.Locale.US, "%.4f", item.second)).append(" tok/s\n")
+                resultadosVelocidad.groupBy { it.first }.forEach { (nombre, filas) ->
+                    val valores = filas.map { it.third }.sorted()
+                    val media = valores.average()
+                    val mediana = if (valores.size % 2 == 1) valores[valores.size / 2]
+                        else (valores[valores.size / 2 - 1] + valores[valores.size / 2]) / 2.0
+                    val varianza = valores.map { (it - media) * (it - media) }.average()
+                    val desviacion = kotlin.math.sqrt(varianza)
+                    informe.append(nombre).append(": n=").append(valores.size)
+                        .append("; media_tok_s=").append(String.format(java.util.Locale.US, "%.4f", media))
+                        .append("; mediana_tok_s=").append(String.format(java.util.Locale.US, "%.4f", mediana))
+                        .append("; desviacion_std_tok_s=").append(String.format(java.util.Locale.US, "%.4f", desviacion))
+                        .append("; min_tok_s=").append(String.format(java.util.Locale.US, "%.4f", valores.first()))
+                        .append("; max_tok_s=").append(String.format(java.util.Locale.US, "%.4f", valores.last()))
+                        .append("; rango_pct_media=").append(String.format(java.util.Locale.US, "%.2f", (valores.last() - valores.first()) / media * 100.0))
+                        .append('\n')
+                    filas.sortedBy { it.second }.forEach { fila ->
+                        informe.append("  repeticion_").append(fila.second).append('=')
+                            .append(String.format(java.util.Locale.US, "%.4f", fila.third)).append(" tok/s\n")
+                    }
                 }
-                informe.append("Mejor_medicion=").append(resultadosVelocidad.maxByOrNull { it.second }!!.first).append('\n')
+                val medias = resultadosVelocidad.groupBy { it.first }.mapValues { it.value.map { v -> v.third }.average() }
+                if (medias.containsKey("VULKAN_4_HILOS") && medias.containsKey("VULKAN_6_HILOS")) {
+                    val m4 = medias.getValue("VULKAN_4_HILOS")
+                    val m6 = medias.getValue("VULKAN_6_HILOS")
+                    informe.append("diferencia_media_6_vs_4_pct=")
+                        .append(String.format(java.util.Locale.US, "%.2f", (m6 - m4) / m4 * 100.0)).append('\n')
+                    informe.append("mejor_media=").append(if (m6 > m4) "VULKAN_6_HILOS" else "VULKAN_4_HILOS").append('\n')
+                } else {
+                    informe.append("comparacion_media=INCOMPLETA; revisar perfiles omitidos o fallidos\n")
+                }
             }
             informe.append("duracion_total_ms=").append(SystemClock.elapsedRealtime() - inicioTotal).append('\n')
             informe.append("FIN_INFORME\n")
