@@ -100,11 +100,11 @@ class ValidadorSalidaTest {
         assertEquals("json_invalido", r.motivo)
     }
 
-    @Test fun rechaza_comas_finales_y_contenido_tras_el_objeto() {
+    @Test fun rechaza_comas_finales_y_acepta_prosa_externa() {
         val conComa = """{"explicacion":"Se recomienda que revises los datos del día con calma.","recomendaciones":["Consulta con un profesional sanitario",]}"""
-        val conSufijo = """{"explicacion":"Se recomienda que revises los datos del día con calma.","recomendaciones":["Consulta con un profesional sanitario"]} texto"""
+        val conProsaFinal = """{"explicacion":"Se recomienda que revises los datos del día con calma.","recomendaciones":["Consulta con un profesional sanitario"]} Gracias por revisar."""
         assertEquals("json_invalido", ValidadorSalida.validar(conComa, "AMARILLO", datos).motivo)
-        assertEquals("json_invalido", ValidadorSalida.validar(conSufijo, "AMARILLO", datos).motivo)
+        assertTrue(ValidadorSalida.validar(conProsaFinal, "AMARILLO", datos).valido)
     }
 
     @Test fun recomendaciones_son_obligatorias_pero_pueden_estar_vacias() {
@@ -156,7 +156,7 @@ class ValidadorSalidaTest {
     }
 
     @Test fun decimal_respaldo_se_compara_sin_perder_el_punto() {
-        val salida = """{"explicacion":"El indice 0.9 figura en los datos y conviene revisar el contexto con un profesional.","recomendaciones":[]}"""
+        val salida = """{"explicacion":"El indice 0.9 figura en los datos y conviene revisar el contexto con un profesional por si cambia.","recomendaciones":[]}"""
         val r = ValidadorSalida.validar(salida, "AMARILLO", datos)
         assertTrue(r.motivo, r.valido)
     }
