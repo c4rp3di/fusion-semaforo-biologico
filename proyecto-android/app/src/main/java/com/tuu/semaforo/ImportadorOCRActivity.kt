@@ -223,18 +223,14 @@ class ImportadorOCRActivity : ComponentActivity() {
      * Sanitizador y la confirmación del usuario deciden si se incorporan.
      */
     private fun parsear(texto: String): String {
-        val tension = Regex("(\\d{2,3})\\s*/\\s*(\\d{2,3})").find(texto)
-        val pulso = Regex("(\\d{2,3})\\s*(?:ppm|lpm)", RegexOption.IGNORE_CASE).find(texto)
-        val sistolica = tension?.groupValues?.getOrNull(1)?.toIntOrNull()
-        val diastolica = tension?.groupValues?.getOrNull(2)?.toIntOrNull()
-        val frecuencia = pulso?.groupValues?.getOrNull(1)?.toIntOrNull()
+        val lectura = OcrVitalParser.parsear(texto)
         val bootCount = try {
             Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT)
         } catch (_: Exception) { null }
         val medidas = JSONObject()
-            .put("tension_sistolica", sistolica ?: JSONObject.NULL)
-            .put("tension_diastolica", diastolica ?: JSONObject.NULL)
-            .put("ocr_pulso", frecuencia ?: JSONObject.NULL)
+            .put("tension_sistolica", lectura.sistolica ?: JSONObject.NULL)
+            .put("tension_diastolica", lectura.diastolica ?: JSONObject.NULL)
+            .put("ocr_pulso", lectura.pulso ?: JSONObject.NULL)
         return JSONObject()
             .put("modulo", "ocr")
             .put("timestampMs", System.currentTimeMillis())
