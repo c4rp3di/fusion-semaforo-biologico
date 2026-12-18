@@ -107,7 +107,7 @@ Java_com_tuu_semaforo_NativeIA_initEngine(JNIEnv * env, jobject, jstring model_p
     std::lock_guard<std::mutex> guard(g_mutex);
     if (g_ctx != nullptr) {
         const int hw = static_cast<int>(std::thread::hardware_concurrency());
-        const int requested_threads = g_bench_threads > 0 ? g_bench_threads : (hw > 4 ? 4 : (hw > 0 ? hw : 2));
+        const int requested_threads = g_bench_threads > 0 ? g_bench_threads : (hw > 0 ? std::min(8, hw) : 8);
         if (g_active_gpu_layers == g_bench_gpu_layers &&
             g_active_threads == requested_threads &&
             g_active_context == g_bench_context &&
@@ -176,7 +176,7 @@ Java_com_tuu_semaforo_NativeIA_initEngine(JNIEnv * env, jobject, jstring model_p
     cparams.n_batch  = 512;
     cparams.n_ubatch = 512;
     const int hw = static_cast<int>(std::thread::hardware_concurrency());
-    cparams.n_threads       = g_bench_threads > 0 ? g_bench_threads : (hw > 4 ? 4 : (hw > 0 ? hw : 2));
+    cparams.n_threads       = g_bench_threads > 0 ? g_bench_threads : (hw > 0 ? std::min(8, hw) : 8);
     cparams.n_threads_batch = cparams.n_threads;
     g_last_effective_threads = cparams.n_threads;
 
