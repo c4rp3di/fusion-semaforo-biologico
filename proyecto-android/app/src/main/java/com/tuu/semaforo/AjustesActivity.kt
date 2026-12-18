@@ -85,7 +85,7 @@ class AjustesActivity : Activity() {
 
         val nota = TextView(this).apply {
             textSize = 12f
-            text = "Batería automática MedPsy: 6 inferencias Vulkan (3 con 4 hilos y 3 con 6), mismo caso y mismo prompt. Puede tardar varios minutos; mantén el teléfono despierto y evita usarlo durante la prueba."
+            text = "Batería automática MedPsy: 6 inferencias Vulkan (3 con 6 hilos y 3 con 8), mismo caso y mismo prompt. Compara velocidad total y coste de cómputo por token. Puede tardar varios minutos; mantén el teléfono despierto y evita usarlo durante la prueba."
         }
         cont.addView(nota)
 
