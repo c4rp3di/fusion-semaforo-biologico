@@ -123,7 +123,7 @@ class MedPsyExplainer {
         var inferenciaMs = 0L
         var snapshot: String? = null
         var motorInicializado = false
-        try {
+        return try {
             val inicioCarga = System.nanoTime()
             val inicializado = NativeIA.initEngine(ruta)
             motorInicializado = inicializado

@@ -428,3 +428,6 @@ Informe aportado por el usuario desde la batería automática V1. Dispositivo Xi
 - Revisión previa al primer CI: se endureció además la admisión de resultados para exigir fuente MEDPSY (un JSON nativo EOG no basta si el validador de salida terminó en fallback). La limpieza del motor en la ruta catch del benchmark también usa el bloqueo de sesión compartido.
 
 - Ajuste de ciclo de vida antes de cerrar CI: el explicador solo llama a freeEngine() si initEngine() devolvió éxito. Los fallos de inicialización ya limpian los recursos parciales en JNI; así se evita una segunda llamada a llama_backend_free() tras un init fallido. Los fallos posteriores a una carga correcta (incluida plantilla vacía) sí liberan siempre el motor.
+
+
+- Run #136 (ID 50290389586), commit fb798be5bf49f089c6cc40fd75f8acec05cdaf3e: FAILURE en compileDebugKotlin. Error exacto: MedPsyExplainer.kt:164, función con block body requería expresión return. Los gates de fuente zero-network y preparación del runner sí pasaron; APK, tests y gate binario se omitieron. Corrección: añadir return al resultado de la expresión try/catch/finally de explicarEnSesion(). Run #137 (ID 50290530308) se lanzó para el commit 88aa573, pero contiene la misma línea; queda como ejecución intermedia, no entregable.
