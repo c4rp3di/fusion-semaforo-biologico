@@ -480,18 +480,18 @@ Informe aportado por el usuario desde la batería automática V1. Dispositivo Xi
 - Cierre de la línea de rendimiento: el siguiente trabajo se centra en auditoría end-to-end de la aplicación en el Xiaomi: onboarding → datos → evaluación determinista → resultado → historial. CI verde no sustituye esa prueba física; el estado del flujo debe clasificarse con evidencia como funcional, parcial, simulado o pendiente.
 
  
-## Matriz de cierre — estado vigente tras runs #156–#161
+## Matriz de cierre — estado vigente tras runs #156–#163
 
 | Bloque | Estado actual | Evidencia / pendiente |
 |---|---|---|
 | MedPsy 6 vs 8 hilos | CERRADO | Benchmark V3 físico; Vulkan 8 adoptado. Commit `bd1b87e`, run #144 SUCCESS; guard de default en `bd80b35`, run #146 SUCCESS. Sin más tuning en esta fase. |
 | UX MedPsy (básica/completa/cancelar/diagnóstico) | CERRADO técnicamente | Commit `34a64c5`, run #147 SUCCESS; corrección de carrera en `7b884d4`, run #149 SUCCESS. Prueba real de latencia/cancelación aún en cola Xiaomi. |
-| Integración pantallas/controlador/repositorios | PARCIAL | Flujo principal conectado parcialmente. Acceso a Chat retirado de la navegación y callback vacío eliminado; Ajustes presenta una nota no interactiva y honesta. Gestión completa de privacidad/borrado sigue pendiente. Hace falta cerrar o retirar honestamente los puntos muertos y cubrir navegación/persistencia. |
+| Integración pantallas/controlador/repositorios | PARCIAL | Flujo principal conectado parcialmente. Chat sigue deshabilitado sin callback de envío. Ajustes ya ejecuta borrado total con doble confirmación (CI #162/#163); falta prueba real de borrado y recorrido de navegación/persistencia en Xiaomi. |
 | Ciclo ROJO/reevaluación | CERRADO TÉCNICAMENTE (#160/#161) | Commit `9f423f9`, run #160 SUCCESS en el segundo intento; test/comentario CURB65 `24baf23`, run #161 SUCCESS en el intento 4. Persiste el conjunto de disparadores originales, acumula reglas añadidas durante el episodio, exige acción explícita y reevaluación completa; legacy sin IDs no cierra por reevaluación. Prueba física en cola. |
 | Estados UI obligatorios | PARCIAL | Commit `11a2a70`, run #156 SUCCESS: prioridad de abstención por edad, separación de medidas caducadas/vigentes, perfil persistido en vacío y timeout MedPsy de 180 s. Faltan pruebas sistemáticas Compose/Robolectric y modo ampliado. |
 | Historial/tendencias/PDF | PARCIAL | Exportador PDF y pantallas presentes; falta prueba de generación y comprobar el recorrido/persistencia completo. |
 | OCR/BLE | PARCIAL / AUSENTE | OCR parser extraído y probado: commit `8c0c3e2`, run #157 SUCCESS. Falta validar cámara/persistencia y hardware. BLE no tiene implementación de producto ni perfil GATT definido. |
-| Borrado total | PENDIENTE | No dar por implementado hasta borrar y probar base de datos, modelo, historial, preferencias y claves asociadas. |
+| Borrado total | CERRADO TÉCNICAMENTE (#162/#163) | `BorradoTotalLocal` detiene servicio, libera motor, elimina SQLCipher/alias Keystore, GGUF, logs, SharedPreferences, archivos internos, cache, noBackup y almacenamiento externo propio. Doble confirmación; el coordinador continúa y reporta fallos. Runs #162/#163 SUCCESS. Prueba física de eliminación/reinicio sigue en cola Xiaomi. |
 | Textos fijos/validador/chat | PARCIAL | Parser estricto MedPsy cerrado técnicamente en run #159; textos fijos con tests. Chat deshabilitado; no se considera integrado. |
 | Parser MedPsy | CERRADO TÉCNICAMENTE | Commit `473a129` + corrección de tests `d8b1add`; run #159 SUCCESS. Gramática JSON estricta, campos/tipos, límites, decimales, fences/prosa, think, cifras, colores, dosis, idioma y literal VERDE. |
 | Documentación/matriz | CERRADO en este commit | README, PLAN y esta matriz sincronizados con el estado verificado, no con la arquitectura objetivo. |
@@ -578,7 +578,7 @@ Ningún bloque se marca CERRADO solo por existir una pantalla o compilar. Para l
 
 - Commit `946982a13a7c45d86ed8b90723b9e323d80baa99`, run #152 (ID `50363650836`): **SUCCESS**. APK debug compilada, suite unitaria completa y gates zero-network de fuente/APK superados; publicación completada.
 - La reconstrucción pura y los tests de asociación de acuse, desempate por ID, compatibilidad legacy y ventana de 72 h quedan cerrados técnicamente.
-- El bloque del ciclo ROJO permanece PARCIAL por el criterio de reevaluación: el estado actual no conserva el conjunto completo de reglas disparadoras del episodio ni demuestra que cada una se ha vuelto evaluable y no disparada. No se altera motor ni Safety Gate para ocultar esa limitación.
+- Nota histórica anterior a los commits #160/#161: entonces faltaba conservar y reevaluar el conjunto completo de reglas. La limitación quedó cerrada técnicamente por #160/#161; no se modificaron motor, Safety Gate ni contrato 1.3.0.
 
 
 ## Estados UI — corrección de prioridad y timeout — CI #156
@@ -615,9 +615,9 @@ Ningún bloque se marca CERRADO solo por existir una pantalla o compilar. Para l
 - La frase de prueba decimal se amplió para superar el umbral de idioma, sin relajar la comparación exacta de cifras originales.
 - La compilación APK, suite unitaria y gates zero-network finalizaron SUCCESS.
 
-## Reevaluación explícita y trazabilidad de disparadores ROJOS — CI #160 pendiente
+## Reevaluación explícita y trazabilidad de disparadores ROJOS — CI #160 SUCCESS
 
-- Commit `9f423f97a471923ca155bb3fef6789219e339d24`; run #160 (ID `50376644486`) pendiente.
+- Commit `9f423f97a471923ca155bb3fef6789219e339d24`; run #160 (ID `50376644486`): **SUCCESS en el intento 2**. El intento 1 falló antes de compilar por descarga temporal de `spa.traineddata`.
 - Se persisten los IDs de todas las reglas Safety Gate disparadas o scores cuyo `nivelMin` produjo ROJO; los eventos de actualización acumulan el conjunto dentro del mismo `episodioId`.
 - Nueva política pura comprueba dependencias de cada regla original. No permite reevaluación completa con IDs legacy ausentes, identificadores desconocidos, entradas faltantes, reglas que siguen activas o un nuevo disparador ROJO.
 - NEWS2 y QSOFA requieren score resuelto. CURB65 solo permite cierre si el score acotado resuelve el mismo nivel en sus límites mínimo y máximo; si la urea UNKNOWN puede cambiar el nivel, no se considera reevaluable y queda el fallback tras acuse.
@@ -637,3 +637,21 @@ Ningún bloque se marca CERRADO solo por existir una pantalla o compilar. Para l
 
 - Run #160, intento 1: FAILURE antes de compilar; descarga de `spa.traineddata` desde GitHub falló con `wget` exit code 4.
 - Run #160, intento 2: SUCCESS; APK debug, suite unitaria, gate zero-network y publicación completados.
+
+
+## Borrado total local — commits y CI #162/#163
+
+- Commit de implementación `741a839784bd76783da19c1f1172e8400f974c67`; run #162 (ID `50380563402`): **SUCCESS**.
+- Commit de corrección `f6a85d5b596fe848a253acaf2493313fad1cd8a8`; run #163 (ID `50380870931`): **SUCCESS**.
+- Ajustes presenta dos confirmaciones explícitas y advierte que documentos exportados fuera del almacenamiento de la app no se eliminan.
+- `BuzonCentral.borrarTodo` cierra SQLCipher, elimina `eventos.db`, sidecars, fichero de clave y alias Android Keystore.
+- `ModelInstaller.eliminarModelo` elimina GGUF, instalación parcial y metadatos. `DiagnosticEventLog` se suspende durante el borrado, vacía el ring en memoria y elimina su persistencia.
+- `BorradoTotalLocal` detiene `PercepcionService`, cancela/libera el motor nativo, limpia SharedPreferences conocidas y enumeradas, archivos internos, bases de datos, caché, noBackup y almacenamiento externo propio de la app.
+- El coordinador continúa con todos los pasos aunque alguno devuelva false o lance excepción; devuelve etiquetas de los pasos fallidos. #163 corrige que se intenten borrar ambos destinos externos sin cortocircuito.
+- Tres tests unitarios cubren orden, continuación tras fallo y captura de excepciones. CI completó APK debug, suite unitaria y gates zero-network.
+- Estado: CERRADO TÉCNICAMENTE por CI #162/#163. No se ha ejecutado el borrado real en Xiaomi; verificar que la app reinicia en onboarding vacío, el modelo desaparece y no quedan eventos/clave. Los documentos SAF exportados fuera del sandbox quedan fuera de alcance.
+
+## Sincronización de documentación — commit actual
+
+- README, PLAN y AVANCES sincronizados con los commits/runs #156–#163 y con la matriz real de bloques cerrados, parciales y pendientes.
+- El cambio es solo Markdown; `.github/workflows/bunker-ci.yml` ignora cambios exclusivamente `.md`, por lo que no se espera un run CI nuevo para esta sincronización.
