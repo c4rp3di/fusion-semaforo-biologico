@@ -437,3 +437,5 @@ Informe aportado por el usuario desde la batería automática V1. Dispositivo Xi
 - Run #138 (ID 50290852323), commit 30fe59ccab2040b36331ccee3b85f3dc181eb80e: SUCCESS verificado. Compilación Kotlin/C++, suite completa de tests unitarios y gates zero-network de fuente y APK completados correctamente; artefacto publicado.
 - Artefacto Run #138: semaforo-debug-30fe59ccab2040b36331ccee3b85f3dc181eb80e, 35,248,013 bytes, SHA-256 e700436d5a50c4cda04b0f8b3c9a1cb06a9f2547ae140f6fa5b6c527600517a5. Descarga disponible desde la pestaña Artifacts del run #138.
 - Alcance de validación: este CI demuestra compilación, tests y auditoría de red del APK. No demuestra todavía rendimiento, estabilidad de inferencia ni coincidencia real de hilos en el Xiaomi 13T Pro; la batería V3 de seis inferencias deberá ejecutarse en el dispositivo después de instalar esta versión.
+
+- APK extraído del artefacto #138 y verificado por SHA-256 local: e853fc59be0294698255a1fbb34df95b6fb497cbbbc9411b67870885337930fb. Archivo directo preparado para instalación en el Xiaomi.
