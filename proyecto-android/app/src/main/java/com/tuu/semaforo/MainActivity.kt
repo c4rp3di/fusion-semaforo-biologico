@@ -93,9 +93,6 @@ class MainActivity : ComponentActivity() {
                             runOnUiThread { aplicarEstado(nuevo) }
                         }
                     },
-                    onAbrirPrivacidad = {
-                        Toast.makeText(this, "Los eventos se guardan cifrados en este dispositivo.", Toast.LENGTH_LONG).show()
-                    },
                     onGuardarOnboarding = { fecha, anio, pais, respuestas ->
                         executor.execute {
                             val guardado = controller.guardarOnboarding(fecha, anio, pais, respuestas)
@@ -106,7 +103,6 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     },
-                    onEnviarChat = { },
                     onExportarPdf = {
                         pdfLauncher.launch("Semaforo-Biologico-Historial.pdf")
                     },

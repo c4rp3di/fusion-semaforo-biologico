@@ -640,8 +640,8 @@ Esta sección complementa la arquitectura objetivo; para el detalle histórico y
 
 ### Implementación parcial o ausente
 
-- **Chat:** permanece deshabilitado; el callback de envío observado está vacío. El diseño de chat de este PLAN es objetivo, no una funcionalidad disponible.
-- **Privacidad y datos locales:** la acción visible auditada solo muestra un aviso; no debe interpretarse como pantalla de gestión ni como borrado total implementado.
+- **Chat:** el acceso se ha retirado de la navegación mientras no exista implementación; no hay callback de envío. El diseño de chat de este PLAN es objetivo, no una funcionalidad disponible.
+- **Privacidad y datos locales:** Ajustes presenta una nota no interactiva de estado pendiente. No debe interpretarse como pantalla de gestión ni como borrado total implementado.
 - **BLE:** no se encontró una implementación BLE de producto en `main`; no se define ni simula un protocolo sin un dispositivo y perfil GATT concretos.
 - **Confirmación SG-014-bis:** la lógica clínica existente no se modificó, pero falta completar la UX específica para confirmar anticoagulantes dentro del banner ROJO.
 - **Estados de UI, historial/tendencias/PDF, OCR, parser, validadores y borrado total:** mantienen el estado parcial o pendiente que se detalla en AVANCES.md; su presencia en el diseño no constituye prueba de cobertura completa.

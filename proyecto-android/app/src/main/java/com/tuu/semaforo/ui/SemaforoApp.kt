@@ -58,7 +58,13 @@ import java.time.LocalDate
 
 /** Estado de presentación. No calcula ni modifica el nivel clínico. */
 enum class NivelUi { VACIO, VERDE, AMARILLO, ROJO, INDETERMINADO, DESACTUALIZADO, ROJO_RECIENTE, ABSTENCION_MENOR }
-enum class SeccionUi { PANEL, HISTORIAL, CHAT, AJUSTES }
+enum class SeccionUi { PANEL, HISTORIAL, AJUSTES }
+
+internal fun seccionesNavegacionDisponibles(): List<Pair<SeccionUi, String>> = listOf(
+    SeccionUi.PANEL to "Panel",
+    SeccionUi.HISTORIAL to "Historial",
+    SeccionUi.AJUSTES to "Ajustes"
+)
 
 data class PuntoTendenciaUi(val etiqueta: String, val valor: Float)
 data class EventoHistorialUi(val timestampMs: Long, val fecha: String, val titulo: String, val detalle: String)
@@ -99,9 +105,7 @@ fun SemaforoApp(
     onInstalarModelo: () -> Unit,
     onAbrirEmergencias: () -> Unit,
     onAcusarRojo: () -> Unit,
-    onAbrirPrivacidad: () -> Unit,
     onGuardarOnboarding: (String?, Int?, String, Map<String, String>) -> Unit,
-    onEnviarChat: (String) -> Unit,
     onExportarPdf: () -> Unit,
     onNumeroEmergenciasChange: (String) -> Unit,
     onGenerarDiagnostico: () -> Unit,
@@ -120,12 +124,7 @@ fun SemaforoApp(
         contentWindowInsets = WindowInsets.navigationBars,
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                listOf(
-                    SeccionUi.PANEL to "Panel",
-                    SeccionUi.HISTORIAL to "Historial",
-                    SeccionUi.CHAT to "Chat",
-                    SeccionUi.AJUSTES to "Ajustes"
-                ).forEach { (destino, etiqueta) ->
+                seccionesNavegacionDisponibles().forEach { (destino, etiqueta) ->
                     NavigationBarItem(
                         selected = seccion == destino,
                         onClick = { seccion = destino },
@@ -153,10 +152,9 @@ fun SemaforoApp(
                 } else when (seccion) {
                     SeccionUi.PANEL -> PanelScreen(state, Modifier.fillMaxSize(), onAnalizarVoz, onAnalizarImagen, onIntroducirMedidas, onAbrirEmergencias, onExplicacionBasica, { mostrarAvisoMedPsy = true }, onCancelarExplicacion, onToggleSalidaCruda)
                     SeccionUi.HISTORIAL -> HistorialScreen(state, Modifier.fillMaxSize(), onExportarPdf, onAbrirEmergencias)
-                    SeccionUi.CHAT -> ChatScreen(state, Modifier.fillMaxSize(), onEnviarChat)
                     SeccionUi.AJUSTES -> AjustesScreen(
                         state, Modifier.fillMaxSize(), onMonitorizacionChange,
-                        onInstalarModelo, onAbrirEmergencias, onAbrirPrivacidad,
+                        onInstalarModelo, onAbrirEmergencias,
                         onNumeroEmergenciasChange,
                         onGenerarDiagnostico, onCopiarDiagnostico, onExportarDiagnostico
                     )
@@ -442,48 +440,6 @@ private fun HistorialScreen(state: SemaforoUiState, modifier: Modifier, onExport
 }
 
 @Composable
-private fun ChatScreen(state: SemaforoUiState, modifier: Modifier, onEnviarChat: (String) -> Unit) {
-    var mensaje by rememberSaveable { mutableStateOf("") }
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Chat", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                Text("Nivel fijo: ${textoNivel(state.nivel)}", fontWeight = FontWeight.Bold)
-                Text("Motivo: ${state.motivo ?: "Sin motivo adicional"}")
-                Text("El semáforo no cambia desde el chat.")
-            }
-        }
-        Text("El chat ofrece aclaraciones sobre el resultado. No diagnostica, no prescribe y no puede cambiar el nivel.")
-        state.chatMensajes.forEach { texto ->
-            Card { Text(texto, Modifier.fillMaxWidth().padding(12.dp)) }
-        }
-        state.chatSugerencias.forEach { sugerencia ->
-            OutlinedButton(
-                onClick = { onEnviarChat(sugerencia) },
-                enabled = state.chatDisponible,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(sugerencia) }
-        }
-        OutlinedTextField(
-            value = mensaje,
-            onValueChange = { mensaje = it.take(1000) },
-            enabled = state.chatDisponible,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Pregunta sobre tu resultado") },
-            minLines = 2
-        )
-        Button(
-            onClick = { onEnviarChat(mensaje); mensaje = "" },
-            enabled = state.chatDisponible && mensaje.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().height(50.dp)
-        ) { Text("Enviar") }
-        if (!state.chatDisponible) {
-            Card { Text("Chat no disponible: instala y verifica el modelo local desde Ajustes.", Modifier.padding(16.dp)) }
-        }
-    }
-}
-
-@Composable
 private fun OnboardingScreen(
     modifier: Modifier,
     onGuardar: (String?, Int?, String, Map<String, String>) -> Unit
@@ -588,7 +544,6 @@ private fun AjustesScreen(
     onMonitorizacionChange: (Boolean) -> Unit,
     onInstalarModelo: () -> Unit,
     onEmergencias: () -> Unit,
-    onPrivacidad: () -> Unit,
     onNumeroEmergenciasChange: (String) -> Unit,
     onGenerarDiagnostico: () -> Unit,
     onCopiarDiagnostico: () -> Unit,
@@ -631,7 +586,14 @@ private fun AjustesScreen(
                 }
             }
         }
-        item { OutlinedButton(onClick = onPrivacidad, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Privacidad y datos locales") } }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Privacidad y datos locales", fontWeight = FontWeight.Bold)
+                    Text("La gestión completa y el borrado total aún no están disponibles desde esta pantalla. Esta nota no ejecuta ninguna acción ni modifica tus datos.")
+                }
+            }
+        }
         item {
             Card {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

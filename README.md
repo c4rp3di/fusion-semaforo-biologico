@@ -29,8 +29,8 @@ Runs recientes verificados:
 
 No presentar como terminadas funciones que siguen siendo parciales o están ausentes:
 
-- El chat está deshabilitado; el callback de envío auditado no realiza ninguna acción.
-- La acción «Privacidad y datos locales» auditada solo muestra un aviso; no es una pantalla de administración ni prueba un borrado total.
+- El acceso a Chat se ha retirado de la navegación mientras no exista implementación; no hay callback de envío ni se aceptan mensajes.
+- Ajustes muestra una nota no interactiva sobre la gestión de privacidad pendiente. No existe aún una pantalla de administración ni un borrado total disponible.
 - No se encontró una implementación BLE de producto en `main`. No se inventará un protocolo sin modelo de dispositivo y perfil GATT definidos.
 - La UX de confirmación de anticoagulantes de SG-014-bis, varios estados UI, el historial/PDF, parte de OCR/validadores y el borrado total requieren trabajo adicional.
 - La CI no demuestra funcionamiento real de cámara, micrófono, BLE, rendimiento, latencia o cancelación en el teléfono.

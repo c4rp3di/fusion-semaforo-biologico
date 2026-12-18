@@ -486,7 +486,7 @@ Informe aportado por el usuario desde la batería automática V1. Dispositivo Xi
 |---|---|---|
 | MedPsy 6 vs 8 hilos | CERRADO | Benchmark V3 físico; Vulkan 8 adoptado. Commit `bd1b87e`, run #144 SUCCESS; guard de default en `bd80b35`, run #146 SUCCESS. Sin más tuning en esta fase. |
 | UX MedPsy (básica/completa/cancelar/diagnóstico) | CERRADO técnicamente | Commit `34a64c5`, run #147 SUCCESS; corrección de carrera en `7b884d4`, run #149 SUCCESS. Prueba real de latencia/cancelación aún en cola Xiaomi. |
-| Integración pantallas/controlador/repositorios | PARCIAL | Flujo principal conectado parcialmente. Chat sigue deshabilitado y callback no-op; acción de privacidad solo muestra Toast. Hace falta cerrar o retirar honestamente los puntos muertos y cubrir navegación/persistencia. |
+| Integración pantallas/controlador/repositorios | PARCIAL | Flujo principal conectado parcialmente. Acceso a Chat retirado de la navegación y callback vacío eliminado; Ajustes presenta una nota no interactiva y honesta. Gestión completa de privacidad/borrado sigue pendiente. Hace falta cerrar o retirar honestamente los puntos muertos y cubrir navegación/persistencia. |
 | Ciclo ROJO/reevaluación | PARCIAL | Campos persistidos + política pura + tests: commit `4615acd`, run #148 SUCCESS. Faltan reconstrucción/eventos y UX SG-014-bis. |
 | Estados UI obligatorios | PARCIAL | Mapeos y estados existentes; falta cubrir sistemáticamente vacío, parcial, desactualizado, timeout LLM y modo ampliado mediante pruebas UI/Robolectric. |
 | Historial/tendencias/PDF | PARCIAL | Exportador PDF y pantallas presentes; falta prueba de generación y comprobar el recorrido/persistencia completo. |
@@ -537,3 +537,11 @@ Ningún bloque se marca CERRADO solo por existir una pantalla o compilar. Para l
 - Run #148 — commit `4615acdef26f510751854d7690835790bfd02b11`: SUCCESS. Pasos de compilación, tests unitarios y gates zero-network completados.
 - Run #149 — commit `7b884d4966db17f05f41dd7ba2201e1ff86e7c2f`: SUCCESS. Pasos de compilación, tests unitarios y gates zero-network completados.
 - Esta actualización documental no altera código de aplicación, motor determinista, contrato 1.3.0, Safety Gate ni modelo.
+
+
+## Integración UI — eliminación de acciones aparentes — en CI
+
+- Se retiró Chat de la navegación y se eliminó el callback de envío vacío. La funcionalidad no se anuncia ni se puede abrir desde el menú hasta que exista una implementación real.
+- Se retiró el Toast que afirmaba que los eventos estaban cifrados sin que la acción demostrara ese hecho. Ajustes presenta ahora una nota no interactiva que informa de que la gestión completa y el borrado total no están disponibles.
+- Se añadió `SemaforoNavegacionTest` para fijar las únicas secciones expuestas: Panel, Historial y Ajustes.
+- Esta corrección no implementa chat, administración de datos ni borrado; evita ofrecer acciones engañosas mientras esos bloques sigan pendientes.
