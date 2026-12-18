@@ -63,8 +63,8 @@ internal object ReglasDisparadorasPolicy {
         "QSOFA" -> d.frecuenciaRespiratoria != null &&
             d.nivelConcienciaAcvpu != null && d.tensionSistolica != null &&
             Scores.calcular("QSOFA", d)?.resuelto == true
-        // CURB65 incluye urea, que el contrato actual no recoge: no se afirma
-        // que la reevaluación sea completa mientras ese ítem siga UNKNOWN.
+        // Urea sigue UNKNOWN; solo se considera evaluable si el score acotado
+        // resuelve el mismo nivel en sus límites mínimo y máximo.
         "CURB65" -> Scores.calcular("CURB65", d)?.resuelto == true
         else -> false
     }

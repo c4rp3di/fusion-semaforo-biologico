@@ -92,7 +92,7 @@ class ReglasDisparadorasPolicyTest {
         val datos = DatosPaciente(
             edad = 70,
             frecuenciaRespiratoria = 16,
-            nivelConcienciaAcvpu = "Alert",
+            nivelConcienciaAcvpu = "CVPU",
             tensionSistolica = 120,
             tensionDiastolica = 80
         )
