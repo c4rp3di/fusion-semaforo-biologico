@@ -19,7 +19,8 @@ class MedPsyExplainer {
         val fallbackMotivo: String? = null,
         val salidaCruda: String? = null,
         val cargaMs: Long = 0,
-        val inferenciaMs: Long = 0
+        val inferenciaMs: Long = 0,
+        val diagnosticoNativo: String? = null
     )
 
     companion object {
@@ -90,7 +91,8 @@ class MedPsyExplainer {
             motivo: String? = null,
             salidaCruda: String? = null,
             cargaMs: Long = 0,
-            inferenciaMs: Long = 0
+            inferenciaMs: Long = 0,
+            diagnosticoNativo: String? = null
         ): Explicacion {
             DiagnosticEventLog.record("WARN", "medpsy", "fallback", motivo ?: "unspecified")
             val sb = StringBuilder(TextosFijos.texto(r.nivelAlerta))
@@ -101,7 +103,7 @@ class MedPsyExplainer {
             }
             return Explicacion(
                 "FALLBACK", sb.toString(), emptyList(), emptyList(),
-                motivo, salidaCruda, cargaMs, inferenciaMs
+                motivo, salidaCruda, cargaMs, inferenciaMs, diagnosticoNativo
             )
         }
 
@@ -110,56 +112,54 @@ class MedPsyExplainer {
             ValidadorSalida.validar(salidaCruda, nivelAlerta, datosClave)
     }
 
-    fun explicar(modelPath: String?, r: ResultadoTriaje, datosClave: Set<String> = emptySet()): Explicacion {
+    fun explicar(modelPath: String?, r: ResultadoTriaje, datosClave: Set<String> = emptySet()): Explicacion =
+        synchronized(NativeIA.engineSessionLock) { explicarEnSesion(modelPath, r, datosClave) }
+
+    /** Toda la vida del motor queda dentro de una única sesión exclusiva. */
+    private fun explicarEnSesion(modelPath: String?, r: ResultadoTriaje, datosClave: Set<String>): Explicacion {
         val ruta = modelPath
         if (ruta == null || !File(ruta).exists()) return fallback(r, "modelo_ausente")
-
         var cargaMs = 0L
         var inferenciaMs = 0L
-        return try {
+        var snapshot: String? = null
+        var motorIntentado = false
+        try {
             val inicioCarga = System.nanoTime()
+            motorIntentado = true
             val inicializado = NativeIA.initEngine(ruta)
             cargaMs = (System.nanoTime() - inicioCarga) / 1_000_000L
             if (!inicializado) {
+                snapshot = runCatching { NativeIA.diagnosticoNativo() }.getOrNull()
                 DiagnosticEventLog.record("ERROR", "medpsy", "engine_init_failed", "init_false", cargaMs)
-                return fallback(r, "init_fallo", cargaMs = cargaMs)
+                return fallback(r, "init_fallo", cargaMs = cargaMs, diagnosticoNativo = snapshot)
             }
             DiagnosticEventLog.record("INFO", "medpsy", "model_load", "ok", cargaMs)
-
             val prompt = NativeIA.formatQwen3NoThinkingPrompt(SYSTEM_PROMPT, entradaJson(r))
             if (prompt.isBlank()) {
-                return fallback(r, "chat_template_error", cargaMs = cargaMs)
+                snapshot = runCatching { NativeIA.diagnosticoNativo() }.getOrNull()
+                return fallback(r, "chat_template_error", cargaMs = cargaMs, diagnosticoNativo = snapshot)
             }
-
             val inicioInferencia = System.nanoTime()
-            val salida = try {
-                NativeIA.generate(prompt, N_PREDICT_EXPLICADOR)
-            } finally {
-                inferenciaMs = (System.nanoTime() - inicioInferencia) / 1_000_000L
-                try { NativeIA.freeEngine() } catch (_: Exception) { }
-            }
+            val salida = try { NativeIA.generate(prompt, N_PREDICT_EXPLICADOR) }
+            finally { inferenciaMs = (System.nanoTime() - inicioInferencia) / 1_000_000L }
+            snapshot = runCatching { NativeIA.diagnosticoNativo() }.getOrNull()
             DiagnosticEventLog.record("INFO", "medpsy", "inference", "finished", inferenciaMs)
-            if (salida.isNullOrBlank())
-                return fallback(r, "salida_vacia", salida, cargaMs, inferenciaMs)
-
-            // Salvaguarda estricta: solo se puede validar el texto posterior a
-            // un </think> real. Si el bloque queda abierto o mal formado,
-            // se conserva THINK_TAG y no se intenta rescatar el JSON de ejemplo.
+            if (salida.isNullOrBlank()) return fallback(r, "salida_vacia", salida, cargaMs, inferenciaMs, snapshot)
             val candidato = extraerRespuestaFinal(salida)
-                ?: return fallback(r, "think_tag", salida, cargaMs, inferenciaMs)
-
+                ?: return fallback(r, "think_tag", salida, cargaMs, inferenciaMs, snapshot)
             val v = parsearYValidar(candidato, r.nivelAlerta, datosClave)
             if (v.valido && v.explicacion != null) {
                 DiagnosticEventLog.record("INFO", "medpsy", "generation_validated", "ok", inferenciaMs)
                 Explicacion("MEDPSY", v.explicacion, v.recomendaciones, v.preguntasSugeridas,
-                    salidaCruda = salida, cargaMs = cargaMs, inferenciaMs = inferenciaMs)
-            } else {
-                fallback(r, v.motivo, salida, cargaMs, inferenciaMs)
-            }
+                    salidaCruda = salida, cargaMs = cargaMs, inferenciaMs = inferenciaMs, diagnosticoNativo = snapshot)
+            } else fallback(r, v.motivo, salida, cargaMs, inferenciaMs, snapshot)
         } catch (e: Exception) {
+            snapshot = snapshot ?: runCatching { NativeIA.diagnosticoNativo() }.getOrNull()
             DiagnosticEventLog.record("ERROR", "medpsy", "explanation_exception", e.javaClass.simpleName)
-            fallback(r, "excepcion:" + e.javaClass.simpleName,
-                cargaMs = cargaMs, inferenciaMs = inferenciaMs)
+            fallback(r, "excepcion:" + e.javaClass.simpleName, cargaMs = cargaMs,
+                inferenciaMs = inferenciaMs, diagnosticoNativo = snapshot)
+        } finally {
+            if (motorIntentado) runCatching { NativeIA.freeEngine() }
         }
     }
 }

@@ -44,6 +44,10 @@ static int g_bench_threads = 0;
 static int g_bench_context = 2048;
 static bool g_bench_disable_f16 = false;
 static int g_last_effective_threads = 0;
+static int g_active_gpu_layers = -1;
+static int g_active_threads = 0;
+static int g_active_context = 0;
+static bool g_active_f16_disabled = false;
 static double g_last_prompt_eval_ms = 0.0;
 static double g_last_generation_compute_ms = 0.0;
 static double g_last_sampling_ms = 0.0;
@@ -102,8 +106,22 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_tuu_semaforo_NativeIA_initEngine(JNIEnv * env, jobject, jstring model_path) {
     std::lock_guard<std::mutex> guard(g_mutex);
     if (g_ctx != nullptr) {
-        return JNI_TRUE;  // ya inicializado
+        const int hw = static_cast<int>(std::thread::hardware_concurrency());
+        const int requested_threads = g_bench_threads > 0 ? g_bench_threads : (hw > 4 ? 4 : (hw > 0 ? hw : 2));
+        if (g_active_gpu_layers == g_bench_gpu_layers &&
+            g_active_threads == requested_threads &&
+            g_active_context == g_bench_context &&
+            g_active_f16_disabled == g_bench_disable_f16) {
+            return JNI_TRUE;
+        }
+        g_last_error = "ENGINE_CONFIG_MISMATCH";
+        LOGE("Motor ya activo con una configuracion distinta; se rechaza reutilizarlo");
+        return JNI_FALSE;
     }
+    g_last_effective_threads = 0;
+    g_last_load_succeeded = false;
+    g_last_finish_reason = "NOT_RUN";
+    g_last_error = "NONE";
 
     const char * path = env->GetStringUTFChars(model_path, nullptr);
     if (path == nullptr) {
@@ -171,6 +189,11 @@ Java_com_tuu_semaforo_NativeIA_initEngine(JNIEnv * env, jobject, jstring model_p
         llama_backend_free();
         return JNI_FALSE;
     }
+
+    g_active_gpu_layers = g_bench_gpu_layers;
+    g_active_threads = cparams.n_threads;
+    g_active_context = g_bench_context;
+    g_active_f16_disabled = g_bench_disable_f16;
 
     // Muestreo determinista (greedy): mismo prompt, misma salida.
     llama_sampler_chain_params sparams = llama_sampler_chain_default_params();
@@ -400,6 +423,10 @@ Java_com_tuu_semaforo_NativeIA_freeEngine(JNIEnv *, jobject) {
     if (g_model) { llama_model_free(g_model); g_model = nullptr; }
     llama_backend_free();
     g_backend_initialized = false;
+    g_active_gpu_layers = -1;
+    g_active_threads = 0;
+    g_active_context = 0;
+    g_active_f16_disabled = false;
 }
 
 
@@ -478,6 +505,7 @@ Java_com_tuu_semaforo_NativeIA_nativeDiagnostics(JNIEnv * env, jobject) {
         << "\"chat_template_applied\":" << (chat_template_applied ? "true" : "false") << ","
         << "\"no_think_prefix_added\":" << (no_think_prefix_added ? "true" : "false") << ","
         << "\"context_size\":" << context << ","
+        << "\"active_threads\":" << g_active_threads << ","
         << "\"last_generation\":{"
             << "\"finish_reason\":\"" << json_escape(g_last_finish_reason) << "\","
             << "\"last_error\":\"" << json_escape(g_last_error) << "\","
@@ -490,6 +518,7 @@ Java_com_tuu_semaforo_NativeIA_nativeDiagnostics(JNIEnv * env, jobject) {
             << "\"generation_compute_ms\":" << g_last_generation_compute_ms << ","
             << "\"sampling_ms\":" << g_last_sampling_ms << ","
             << "\"effective_threads\":" << g_last_effective_threads << ","
+            << "\"threads_requested\":" << g_bench_threads << ","
             << "\"gpu_layers_requested\":" << g_gpu_layers_requested << ","
             << "\"f16_disabled\":" << (g_bench_disable_f16 ? "true" : "false") << ","
             << "\"tokens_per_second\":" << g_last_tokens_per_second

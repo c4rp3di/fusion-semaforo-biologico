@@ -272,38 +272,33 @@ class AjustesActivity : Activity() {
                     informe.append("thermal_status_inicio=").append(thermal).append('\n')
 
                     try {
-                        NativeIA.configureBenchmark(perfil.gpuLayers, perfil.threads, 2048, false)
-                        val e = MedPsyExplainer().explicar(ModelInstaller.rutaModelo(this), caso, emptySet())
+                        val sesion = synchronized(NativeIA.engineSessionLock) {
+                            NativeIA.configureBenchmark(perfil.gpuLayers, perfil.threads, 2048, false)
+                            val explicacion = MedPsyExplainer().explicar(ModelInstaller.rutaModelo(this), caso, emptySet())
+                            val snapshot = explicacion.diagnosticoNativo ?: NativeIA.diagnosticoNativo()
+                            Pair(explicacion, snapshot)
+                        }
+                        val e = sesion.first
+                        val snapshot = sesion.second
                         val wallMs = SystemClock.elapsedRealtime() - inicioPerfil
-                        val snapshot = NativeIA.diagnosticoNativo()
                         val native = try { JSONObject(snapshot) } catch (_: Exception) { JSONObject() }
                         val gen = native.optJSONObject("last_generation") ?: JSONObject()
-
-                        informe.append("estado=COMPLETADO\n")
-                        informe.append("fuente=").append(e.fuente)
-                            .append("; fallback_motivo=").append(e.fallbackMotivo ?: "NINGUNO").append('\n')
-                        informe.append("wall_ms=").append(wallMs)
-                            .append("; carga_ms=").append(e.cargaMs)
-                            .append("; inferencia_ms=").append(e.inferenciaMs).append('\n')
-                        informe.append("finish_reason=").append(gen.optString("finish_reason", "NO_DISPONIBLE"))
-                            .append("; last_error=").append(gen.optString("last_error", "NO_DISPONIBLE")).append('\n')
-                        informe.append("prompt_tokens=").append(gen.optInt("prompt_tokens", -1))
-                            .append("; generated_tokens=").append(gen.optInt("generated_tokens", -1))
-                            .append("; effective_threads=").append(gen.optInt("effective_threads", -1)).append('\n')
+                        val integridad = BenchmarkIntegrity.validar(snapshot, perfil.threads, perfil.gpuLayers)
+                        informe.append("estado=").append(if (integridad.valido) "COMPLETADO" else "INVALIDO_INTEGRIDAD").append('\n')
+                        informe.append("integridad=").append(if (integridad.valido) "VALIDA" else "INVALIDA").append("; motivo=").append(integridad.motivo).append('\n')
+                        informe.append("fuente=").append(e.fuente).append("; fallback_motivo=").append(e.fallbackMotivo ?: "NINGUNO").append('\n')
+                        informe.append("wall_ms=").append(wallMs).append("; carga_ms=").append(e.cargaMs).append("; inferencia_ms=").append(e.inferenciaMs).append('\n')
+                        informe.append("hilos_solicitados=").append(perfil.threads).append("; effective_threads=").append(gen.optInt("effective_threads", -1)).append('\n')
+                        informe.append("finish_reason=").append(gen.optString("finish_reason", "NO_DISPONIBLE")).append("; last_error=").append(gen.optString("last_error", "NO_DISPONIBLE")).append('\n')
+                        informe.append("prompt_tokens=").append(gen.optInt("prompt_tokens", -1)).append("; generated_tokens=").append(gen.optInt("generated_tokens", -1)).append('\n')
                         val tps = gen.optDouble("tokens_per_second", -1.0)
-                        if (tps > 0.0) resultadosVelocidad.add(Triple(perfil.nombre, perfil.repeticion, tps))
-                        informe.append("prompt_eval_ms=").append(gen.optDouble("prompt_eval_ms", -1.0))
-                            .append("; generation_compute_ms=").append(gen.optDouble("generation_compute_ms", -1.0))
-                            .append("; sampling_ms=").append(gen.optDouble("sampling_ms", -1.0))
-                            .append("; tokens_per_second=").append(tps).append('\n')
+                        if (integridad.valido && tps > 0.0) resultadosVelocidad.add(Triple(perfil.nombre, perfil.repeticion, tps))
+                        informe.append("prompt_eval_ms=").append(gen.optDouble("prompt_eval_ms", -1.0)).append("; generation_compute_ms=").append(gen.optDouble("generation_compute_ms", -1.0)).append("; sampling_ms=").append(gen.optDouble("sampling_ms", -1.0)).append("; tokens_per_second=").append(tps).append('\n')
                         val thermalFin = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) power.currentThermalStatus else -1
                         informe.append("thermal_status_fin=").append(thermalFin).append('\n')
-                        informe.append("gpu_layers_confirmed=").append(native.optString("gpu_layers_confirmed", "NO_DISPONIBLE"))
-                            .append("; gpu_layers_offloaded=").append(native.optInt("gpu_layers_offloaded", -1))
-                            .append("; gpu_layers_total_reported=").append(native.optInt("gpu_layers_total_reported", -1)).append('\n')
-                        informe.append("vulkan_compiled=").append(native.optBoolean("vulkan_compiled", false))
-                            .append("; vulkan_available=").append(native.optBoolean("vulkan_available", false))
-                            .append("; vulkan_model_buffer_seen=").append(native.optBoolean("vulkan_model_buffer_seen", false)).append('\n')
+                        informe.append("gpu_layers_confirmed=").append(native.optString("gpu_layers_confirmed", "NO_DISPONIBLE")).append("; gpu_layers_offloaded=").append(native.optInt("gpu_layers_offloaded", -1)).append("; gpu_layers_total_reported=").append(native.optInt("gpu_layers_total_reported", -1)).append('\n')
+                        informe.append("vulkan_compiled=").append(native.optBoolean("vulkan_compiled", false)).append("; vulkan_available=").append(native.optBoolean("vulkan_available", false)).append("; vulkan_model_buffer_seen=").append(native.optBoolean("vulkan_model_buffer_seen", false)).append('\n')
+                        informe.append("engine_initialized_en_snapshot=").append(native.optBoolean("engine_initialized", false)).append("; backend_initialized_en_snapshot=").append(native.optBoolean("backend_initialized", false)).append('\n')
                         informe.append("native_snapshot=").append(snapshot).append('\n')
                     } catch (t: Throwable) {
                         informe.append("estado=ERROR; tipo=").append(t.javaClass.simpleName)
@@ -317,8 +312,10 @@ class AjustesActivity : Activity() {
                     .append("; mensaje=").append(t.message ?: "sin detalle").append('\n')
             } finally {
                 // Restaurar siempre el perfil de producción y liberar recursos.
-                try { NativeIA.freeEngine() } catch (_: Throwable) { }
-                try { NativeIA.configureBenchmark(99, 0, 2048, false) } catch (_: Throwable) { }
+                synchronized(NativeIA.engineSessionLock) {
+                    try { NativeIA.freeEngine() } catch (_: Throwable) { }
+                    try { NativeIA.configureBenchmark(99, 0, 2048, false) } catch (_: Throwable) { }
+                }
             }
 
             informe.append("RESUMEN_ESTADISTICO_POR_PERFIL\n")

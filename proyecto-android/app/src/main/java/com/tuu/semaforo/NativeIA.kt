@@ -3,6 +3,9 @@ package com.tuu.semaforo
 // BUNKER: puente unico hacia el motor local (llama.cpp + Vulkan) y el DSP
 // de percepcion. Sin permisos de red, sin persistencia de datos crudos.
 object NativeIA {
+    // Bloqueo de sesión completa: configuración, carga, inferencia, snapshot y liberación.
+    internal val engineSessionLock = Any()
+
     @Volatile private var libraryLoaded = false
     @Volatile private var libraryError: String? = null
     init {
