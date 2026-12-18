@@ -684,12 +684,14 @@ private fun ExplicacionCard(
             }
             OutlinedButton(
                 onClick = onCompleta,
-                enabled = state.estado != MedPsyEstadoUi.GENERANDO,
+                enabled = state.estado !in setOf(MedPsyEstadoUi.GENERANDO, MedPsyEstadoUi.CANCELANDO),
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Explicación completa (puede tardar ~1–2 min)") }
             if (state.estado == MedPsyEstadoUi.GENERANDO) {
                 Text("Generando explicación local… El nivel clínico permanece sin cambios.")
                 OutlinedButton(onClick = onCancelar, modifier = Modifier.fillMaxWidth()) { Text("Cancelar explicación") }
+            } else if (state.estado == MedPsyEstadoUi.CANCELANDO) {
+                Text("Cancelando la inferencia local…")
             }
             if (!state.texto.isNullOrBlank()) {
                 Text(state.texto)

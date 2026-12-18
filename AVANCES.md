@@ -517,3 +517,12 @@ Ningún bloque se marca CERRADO solo por existir una pantalla o compilar. Para l
 - Tests unitarios añadidos para ausencia de acuse, reevaluación, ROJO/invalidez, límite de 24 h y desempate.
 - SG-014-bis existente y sus tests de triaje no se han modificado. La UX específica de confirmación de anticoagulantes queda pendiente de integración en pantalla.
 - Estado del bloque: lógica pura y persistencia de campos implementadas; cierre completo pendiente de CI verde, tests adicionales de reconstrucción de eventos y UX SG-014-bis.
+
+
+## UX MedPsy cancelable — cierre técnico de implementación — 18-12-2026
+
+- Commit `34a64c516870fffcfbb0ecb15c62bec870d00eee`, run #147 SUCCESS: compilación Kotlin/JNI, suite unitaria completa y gate zero-network APK superados.
+- Incluye texto fijo básico inmediato, explicación completa con aviso de duración, salida cruda bajo toggle etiquetado, cancelación nativa mediante bandera atómica sin esperar al mutex de inferencia, y tests de estados generar/cancelar/fallback/éxito.
+- Corrección adicional: estado CANCELANDO bloquea reinicio hasta que el hilo nativo termina; evita que una segunda solicitud borre la señal de cancelación de la primera. El estado MedPsy se conserva al refrescar el snapshot de pantalla.
+- Commit de esta corrección: pendiente de CI.
+- Validación física de latencia/cancelación en Xiaomi: queda en la cola de dispositivo; no se ha ejecutado.

@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
     private val executor = Executors.newSingleThreadExecutor()
     private val medPsyExecutor = Executors.newSingleThreadExecutor()
     private val cancelarMedPsy = AtomicBoolean(false)
+    @Volatile private var medPsyRunning = false
 
     private val diagnosticoLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
@@ -207,10 +208,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun generarExplicacionCompleta() {
-        if (uiState.medPsy.estado == MedPsyEstadoUi.GENERANDO) return
+        if (medPsyRunning) return
+        medPsyRunning = true
         cancelarMedPsy.set(false)
         uiState = uiState.copy(medPsy = uiState.medPsy.iniciar())
         medPsyExecutor.execute {
+            try {
             val explicacion = runCatching {
                 val datos = controller.datosParaExplicacion()
                 MedPsyExplainer().explicar(ModelInstaller.rutaModelo(applicationContext), datos.triaje, datos.datosClave) {
@@ -221,13 +224,16 @@ class MainActivity : ComponentActivity() {
                 if (datos != null) MedPsyExplainer.fallback(datos.triaje, "excepcion:${error.javaClass.simpleName}") else null
             }
             runOnUiThread {
-                if (cancelarMedPsy.get() || explicacion?.cancelada == true) uiState = uiState.copy(medPsy = uiState.medPsy.cancelar())
-                else if (explicacion != null) uiState = uiState.copy(medPsy = MedPsyUiState(
-                    estado = if (explicacion.fuente == "FALLBACK") MedPsyEstadoUi.FALLBACK else MedPsyEstadoUi.EXITO,
-                    texto = explicacion.explicacion, fuente = explicacion.fuente, salidaCruda = explicacion.salidaCruda
+                if (cancelarMedPsy.get() || explicacion?.cancelada == true) uiState = uiState.copy(medPsy = uiState.medPsy.finalizarCancelacion())
+                else if (explicacion != null) uiState = uiState.copy(medPsy = uiState.medPsy.completar(
+                    explicacion.explicacion, explicacion.fuente, explicacion.salidaCruda
                 ))
-                else uiState = uiState.copy(medPsy = MedPsyUiState(estado = MedPsyEstadoUi.FALLBACK,
-                    texto = "No se pudo obtener el resultado actual. Completa o actualiza los datos y vuelve a intentarlo.", fuente = "FALLBACK"))
+                else uiState = uiState.copy(medPsy = uiState.medPsy.fallback(
+                    "No se pudo obtener el resultado actual. Completa o actualiza los datos y vuelve a intentarlo."
+                ))
+            }
+            } finally {
+                medPsyRunning = false
             }
         }
     }
@@ -290,7 +296,8 @@ class MainActivity : ComponentActivity() {
         val actual = uiState
         uiState = nuevo.copy(
             diagnosticoTexto = actual.diagnosticoTexto,
-            diagnosticoGenerando = actual.diagnosticoGenerando
+            diagnosticoGenerando = actual.diagnosticoGenerando,
+            medPsy = actual.medPsy
         )
     }
 

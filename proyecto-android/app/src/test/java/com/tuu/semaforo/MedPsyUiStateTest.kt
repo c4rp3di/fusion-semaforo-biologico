@@ -15,12 +15,16 @@ class MedPsyUiStateTest {
     }
     @Test fun cancel_state_is_explicit() {
         val state = MedPsyUiState(estado = MedPsyEstadoUi.GENERANDO).cancelar()
-        assertEquals(MedPsyEstadoUi.CANCELADO, state.estado)
-        assertEquals("Explicación cancelada.", state.texto)
+        assertEquals(MedPsyEstadoUi.CANCELANDO, state.estado)
+        val final = state.finalizarCancelacion()
+        assertEquals(MedPsyEstadoUi.CANCELADO, final.estado)
+        assertEquals("Explicación cancelada.", final.texto)
     }
     @Test fun fallback_and_success_are_distinct() {
-        val fallback = MedPsyUiState(estado = MedPsyEstadoUi.FALLBACK, fuente = "FALLBACK")
-        val success = MedPsyUiState(estado = MedPsyEstadoUi.EXITO, fuente = "MEDPSY")
+        val fallback = MedPsyUiState().completar("texto fijo", "FALLBACK")
+        val success = MedPsyUiState().completar("texto IA", "MEDPSY", "{}")
+        assertEquals(MedPsyEstadoUi.FALLBACK, fallback.estado)
+        assertEquals(MedPsyEstadoUi.EXITO, success.estado)
         assertTrue(fallback.estado != success.estado)
     }
     @Test fun raw_output_visibility_is_user_controlled() {
