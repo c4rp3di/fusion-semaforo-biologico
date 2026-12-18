@@ -269,7 +269,7 @@ Anticoagulantes toma_anticoagulantes 30 d de confirmación; el valor sigue vigen
   · UX: ROJO inmediato con 112 visible; pregunta “¿Tomas anticoagulantes ahora?” dentro del banner; saltarla es un toque.
   · “No” fresco → acuse implícito + reevaluación; el ROJO se cierra por protocolo estándar.
   · “Sí” → SG-014 dispara; el ROJO continúa y SG-014 entra en el conjunto. No cuenta como acuse.
-  · Saltar → toma_anticoagulantes = null; SG-014-bis sigue disparando; no cuenta como acuse.
+  · «No lo sé» → no se crea una nueva medida; el último valor histórico, si existe, sigue sujeto a la ventana de reconfirmación de 30 días; SG-014-bis continúa; no cuenta como acuse.
 
 6.4. Scores clínicos
 
@@ -643,7 +643,7 @@ Esta sección complementa la arquitectura objetivo; para el detalle histórico y
 - **Chat:** el acceso se ha retirado de la navegación mientras no exista implementación; no hay callback de envío. El diseño de chat de este PLAN es objetivo, no una funcionalidad disponible.
 - **Privacidad y datos locales:** Ajustes presenta una nota no interactiva de estado pendiente. No debe interpretarse como pantalla de gestión ni como borrado total implementado.
 - **BLE:** no se encontró una implementación BLE de producto en `main`; no se define ni simula un protocolo sin un dispositivo y perfil GATT concretos.
-- **Confirmación SG-014-bis:** la lógica clínica existente no se modificó, pero falta completar la UX específica para confirmar anticoagulantes dentro del banner ROJO.
+- **Confirmación SG-014-bis:** el banner pregunta cuando hay ROJO, sangrado activo y confirmación de anticoagulantes ausente/caducada. «Sí» guarda sin acuse; «No» guarda y registra el acuse implícito; «No lo sé» no escribe ni acusa y conserva el último valor histórico bajo la regla de reconfirmación. Run #151 SUCCESS. El ciclo ROJO completo sigue parcial por falta de reconstrucción de eventos y validación de la reevaluación contra todas las reglas disparadoras originales.
 - **Estados de UI, historial/tendencias/PDF, OCR, parser, validadores y borrado total:** mantienen el estado parcial o pendiente que se detalla en AVANCES.md; su presencia en el diseño no constituye prueba de cobertura completa.
 
 ### Verificación CI más reciente

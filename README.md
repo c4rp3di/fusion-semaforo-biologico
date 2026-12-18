@@ -18,12 +18,13 @@ Aplicación Android **local-first** que combina entradas manuales y módulos loc
 
 - Perfil MedPsy predeterminado: Vulkan, 8 hilos. Se eligió tras una batería física V3 en Xiaomi 13T Pro (n=3 por perfil, 6 frente a 8 hilos); el resultado no debe extrapolarse a otros dispositivos. La línea de benchmark queda cerrada en esta fase.
 - UX MedPsy implementada y pasada por CI: texto fijo básico, explicación completa con aviso de duración, cancelación nativa y salida cruda opcional. La corrección de la carrera de cancelación también pasó CI.
-- Ciclo ROJO: campos de acuse/cierre persistidos y política pura de cierre con tests; la integración UX, en particular SG-014-bis, sigue incompleta.
+- Ciclo ROJO: metadatos de acuse/cierre y política pura con CI; la UX SG-014-bis se ha integrado en el banner y pasó el run #151. El ciclo completo sigue parcial: faltan tests de reconstrucción de eventos y validar la reevaluación contra todas las reglas disparadoras originales.
 - El workflow CI compila la APK, ejecuta la suite unitaria y verifica los gates zero-network de fuente y APK.
 
 Runs recientes verificados:
 - [#148 — política/campos de episodio ROJO](https://github.com/c4rp3di/fusion-semaforo-biologico/actions/runs/50358126955): SUCCESS.
 - [#149 — carrera de cancelación MedPsy](https://github.com/c4rp3di/fusion-semaforo-biologico/actions/runs/50358423686): SUCCESS.
+- [#151 — UX SG-014-bis en banner ROJO](https://github.com/c4rp3di/fusion-semaforo-biologico/actions/runs/50362345713): SUCCESS.
 
 ## Limitaciones conocidas
 
@@ -32,7 +33,7 @@ No presentar como terminadas funciones que siguen siendo parciales o están ause
 - El acceso a Chat se ha retirado de la navegación mientras no exista implementación; no hay callback de envío ni se aceptan mensajes.
 - Ajustes muestra una nota no interactiva sobre la gestión de privacidad pendiente. No existe aún una pantalla de administración ni un borrado total disponible.
 - No se encontró una implementación BLE de producto en `main`. No se inventará un protocolo sin modelo de dispositivo y perfil GATT definidos.
-- La UX de confirmación de anticoagulantes de SG-014-bis, varios estados UI, el historial/PDF, parte de OCR/validadores y el borrado total requieren trabajo adicional.
+- En SG-014-bis, la pregunta «Sí / No / No lo sé» del banner pasó CI; siguen pendientes reconstrucción de eventos, prueba de persistencia completa y verificación estricta de las reglas originales de reevaluación. También faltan varios estados UI, historial/PDF, parte de OCR/validadores y el borrado total.
 - La CI no demuestra funcionamiento real de cámara, micrófono, BLE, rendimiento, latencia o cancelación en el teléfono.
 
 ## Validación pendiente en dispositivo

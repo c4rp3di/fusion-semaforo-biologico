@@ -487,7 +487,7 @@ Informe aportado por el usuario desde la batería automática V1. Dispositivo Xi
 | MedPsy 6 vs 8 hilos | CERRADO | Benchmark V3 físico; Vulkan 8 adoptado. Commit `bd1b87e`, run #144 SUCCESS; guard de default en `bd80b35`, run #146 SUCCESS. Sin más tuning en esta fase. |
 | UX MedPsy (básica/completa/cancelar/diagnóstico) | CERRADO técnicamente | Commit `34a64c5`, run #147 SUCCESS; corrección de carrera en `7b884d4`, run #149 SUCCESS. Prueba real de latencia/cancelación aún en cola Xiaomi. |
 | Integración pantallas/controlador/repositorios | PARCIAL | Flujo principal conectado parcialmente. Acceso a Chat retirado de la navegación y callback vacío eliminado; Ajustes presenta una nota no interactiva y honesta. Gestión completa de privacidad/borrado sigue pendiente. Hace falta cerrar o retirar honestamente los puntos muertos y cubrir navegación/persistencia. |
-| Ciclo ROJO/reevaluación | PARCIAL | Campos persistidos + política pura + tests: commit `4615acd`, run #148 SUCCESS. Faltan reconstrucción/eventos y UX SG-014-bis. |
+| Ciclo ROJO/reevaluación | PARCIAL | Campos/política: commit `4615acd`, run #148 SUCCESS. UX SG-014-bis: commit `fc56173`, run #151 SUCCESS. Pendientes: tests de reconstrucción de eventos y validar que la reevaluación cubre todas las reglas disparadoras originales. |
 | Estados UI obligatorios | PARCIAL | Mapeos y estados existentes; falta cubrir sistemáticamente vacío, parcial, desactualizado, timeout LLM y modo ampliado mediante pruebas UI/Robolectric. |
 | Historial/tendencias/PDF | PARCIAL | Exportador PDF y pantallas presentes; falta prueba de generación y comprobar el recorrido/persistencia completo. |
 | OCR/BLE | PARCIAL / AUSENTE | OCR existe pero necesita extracción/test del parser y validación de persistencia. No hay implementación BLE de producto en `main`; hardware pendiente y protocolo sin definir. |
@@ -555,3 +555,11 @@ Ningún bloque se marca CERRADO solo por existir una pantalla o compilar. Para l
 - «No lo sé»: no guarda dato ni acuse; el ROJO y la pregunta permanecen. El botón 112 sigue visible en todas las variantes.
 - La política permite solo `LECTURA` y `IMPLICITO_RESPUESTA_ANTICOAGULANTES` como tipos de acuse; se añaden tests puros para la condición de aparición y los valores permitidos.
 - No se modifican Safety Gate, motor determinista ni contrato 1.3.0. El bloque sigue parcialmente abierto hasta CI verde y validación de persistencia/reconstrucción; pruebas físicas en Xiaomi permanecen en cola.
+
+
+## Verificación UX SG-014-bis y sincronización — 18-12-2026
+
+- Commit `fc5617385824a2da513c1b17bf95017e45549465`, run #151 (ID `50362345713`): **SUCCESS**. APK debug compilada, suite unitaria completa y gates zero-network de fuente/APK superados; publicación completada.
+- La UX muestra la pregunta solo para ROJO + sangrado activo + confirmación de anticoagulantes ausente/caducada. «Sí» guarda sin acuse; «No» guarda y registra acuse implícito; «No lo sé» no escribe ni acusa. El 112 permanece visible.
+- Se sincroniza README y PLAN con el comportamiento real, y se corrige la semántica documentada de «No lo sé» para no afirmar que se borra un valor histórico persistente.
+- El ciclo ROJO se mantiene PARCIAL: faltan tests puros de reconstrucción de eventos y demostrar la condición de cierre basada en todas las reglas disparadoras originales evaluables y no disparadas. No se toca Safety Gate ni el motor en esta actualización.
