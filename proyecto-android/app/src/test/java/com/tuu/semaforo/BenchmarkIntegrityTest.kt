@@ -33,6 +33,11 @@ class BenchmarkIntegrityTest {
         assertTrue(result.valido)
         assertEquals("OK", result.motivo)
     }
+    @Test fun acepta_configuracion_de_ocho_hilos() {
+        val result = BenchmarkIntegrity.validar(snapshot(threads = 8), 8, 99)
+        assertTrue(result.valido)
+        assertEquals("OK", result.motivo)
+    }
     @Test fun invalida_hilos_efectivos_distintos_de_los_solicitados() {
         val result = BenchmarkIntegrity.validar(snapshot(threads = 4), 6, 99)
         assertFalse(result.valido)
