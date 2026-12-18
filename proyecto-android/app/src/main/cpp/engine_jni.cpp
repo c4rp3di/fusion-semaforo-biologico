@@ -169,8 +169,8 @@ Java_com_tuu_semaforo_NativeIA_initEngine(JNIEnv * env, jobject, jstring model_p
     }
 
     // Contexto: ventana de 2048 tokens y lotes de 512 (shape cerrada).
-    // Hilos estilo big.LITTLE: los nucleos pequenos quedan para el sistema
-    // y el trabajo pesado se limita a 4 hilos.
+    // Perfil predeterminado MedPsy: hasta 8 hilos (8 en el Xiaomi de referencia).
+    // Los perfiles de benchmark pueden solicitar explícitamente otro valor.
     llama_context_params cparams = llama_context_default_params();
     cparams.n_ctx    = static_cast<uint32_t>(g_bench_context);
     cparams.n_batch  = 512;
