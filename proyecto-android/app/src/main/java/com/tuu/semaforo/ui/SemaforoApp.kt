@@ -78,6 +78,7 @@ data class SemaforoUiState(
     val numeroEmergencias: String = "112",
     val recomendacion: String? = null,
     val rojoAbierto: Boolean = false,
+    val rojoAcusado: Boolean = false,
     val preguntarAnticoagulantes: Boolean = false,
     val rojoRecienteHastaMs: Long? = null,
     val eventos: List<EventoHistorialUi> = emptyList(),
@@ -106,6 +107,7 @@ fun SemaforoApp(
     onInstalarModelo: () -> Unit,
     onAbrirEmergencias: () -> Unit,
     onAcusarRojo: () -> Unit,
+    onReevaluarRojo: () -> Unit,
     onResponderAnticoagulantes: (Boolean?) -> Unit,
     onGuardarOnboarding: (String?, Int?, String, Map<String, String>) -> Unit,
     onExportarPdf: () -> Unit,
@@ -146,7 +148,7 @@ fun SemaforoApp(
         Column(Modifier.padding(padding).fillMaxSize()) {
             // La alerta ROJA permanece visible aunque se navegue a otra sección.
             if (state.rojoAbierto || state.nivel == NivelUi.ROJO) {
-                BannerRojo(state.numeroEmergencias, onAbrirEmergencias, { mostrarAcuse = true }, state.preguntarAnticoagulantes, onResponderAnticoagulantes)
+                BannerRojo(state.numeroEmergencias, onAbrirEmergencias, { mostrarAcuse = true }, state.preguntarAnticoagulantes, state.rojoAcusado, onResponderAnticoagulantes, onReevaluarRojo)
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (!state.onboardingCompletado) {
@@ -246,12 +248,14 @@ private fun BannerRojo(
     onEmergencias: () -> Unit,
     onAcuse: () -> Unit,
     preguntarAnticoagulantes: Boolean,
-    onResponderAnticoagulantes: (Boolean?) -> Unit
+    acuseRegistrado: Boolean,
+    onResponderAnticoagulantes: (Boolean?) -> Unit,
+    onReevaluar: () -> Unit
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF5B171B))) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("ATENCIÓN URGENTE", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
-            Text("Se ha activado una señal de alerta. No esperes a que la aplicación vuelva a evaluar.", color = Color.White)
+            Text("Se ha activado una señal de alerta. No esperes a la aplicación para pedir ayuda.", color = Color.White)
             Button(onClick = onEmergencias, modifier = Modifier.fillMaxWidth()) { Text("Llamar al $numero") }
             if (preguntarAnticoagulantes) {
                 Text("¿Tomas anticoagulantes ahora?", color = Color.White, fontWeight = FontWeight.Bold)
@@ -261,6 +265,8 @@ private fun BannerRojo(
                     OutlinedButton(onClick = { onResponderAnticoagulantes(false) }, modifier = Modifier.weight(1f)) { Text("No", color = Color.White) }
                 }
                 TextButton(onClick = { onResponderAnticoagulantes(null) }, modifier = Modifier.fillMaxWidth()) { Text("No lo sé", color = Color.White) }
+            } else if (acuseRegistrado) {
+                Button(onClick = onReevaluar, modifier = Modifier.fillMaxWidth()) { Text("Reevaluar ahora") }
             } else {
                 OutlinedButton(onClick = onAcuse, modifier = Modifier.fillMaxWidth()) { Text("He leído el aviso", color = Color.White) }
             }

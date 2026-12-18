@@ -38,7 +38,8 @@ internal object EpisodioRojoPolicy {
         val cierreMs: Long? = null,
         val tipoAcuse: String? = null,
         val cerradoPor: String? = null,
-        val motivoCierre: String? = null
+        val motivoCierre: String? = null,
+        val reglasDisparadas: List<String> = emptyList()
     )
 
     data class EstadoReconstruido(
@@ -49,7 +50,8 @@ internal object EpisodioRojoPolicy {
         val cierreMs: Long? = null,
         val recienteHastaMs: Long? = null,
         val tipoAcuse: String? = null,
-        val cerradoPor: String? = null
+        val cerradoPor: String? = null,
+        val reglasDisparadas: Set<String> = emptySet()
     )
 
     /**
@@ -70,6 +72,11 @@ internal object EpisodioRojoPolicy {
         val tipoAcuse = acuse?.tipoAcuse?.takeIf { it.isNotBlank() }
             ?: if (acuse != null) TIPO_ACUSE_LECTURA
             else ultimo.tipoAcuse?.takeIf { it.isNotBlank() }
+        val reglasDisparadas = if (id == null) emptySet() else ordenados
+            .filter { it.episodioId == id }
+            .flatMap { it.reglasDisparadas }
+            .filter { it.isNotBlank() }
+            .toSet()
 
         return when (ultimo.estado) {
             "abierto" -> EstadoReconstruido(
@@ -77,7 +84,8 @@ internal object EpisodioRojoPolicy {
                 episodioId = id,
                 abiertoDesdeMs = ultimo.timestampMs ?: ultimo.abiertoDesdeMs ?: ultimo.fechaMs,
                 acuseMs = acuseMs,
-                tipoAcuse = tipoAcuse
+                tipoAcuse = tipoAcuse,
+                reglasDisparadas = reglasDisparadas
             )
             "cerrado" -> {
                 val cierre = ultimo.cierreMs ?: ultimo.timestampMs ?: ultimo.fechaMs
@@ -97,7 +105,8 @@ internal object EpisodioRojoPolicy {
                         Math.addExact(cierre, VENTANA_ROJO_RECIENTE_MS)
                     }.getOrDefault(Long.MAX_VALUE).takeIf { it > ahoraMs },
                     tipoAcuse = tipoAcuse,
-                    cerradoPor = cerradoPor
+                    cerradoPor = cerradoPor,
+                    reglasDisparadas = reglasDisparadas
                 )
             }
             else -> EstadoReconstruido()
@@ -110,12 +119,13 @@ internal object EpisodioRojoPolicy {
      */
     fun decidirCierre(
         nivel: String,
-        evaluacionValida: Boolean,
+        reevaluacionSolicitada: Boolean,
+        reevaluacionCompleta: Boolean,
         acuseMs: Long?,
         ahoraMs: Long
     ): DecisionCierre? {
         if (acuseMs == null) return null
-        if (evaluacionValida && nivel in setOf("VERDE", "AMARILLO")) {
+        if (reevaluacionSolicitada && reevaluacionCompleta && nivel in setOf("VERDE", "AMARILLO")) {
             return DecisionCierre(CERRADO_POR_REEVALUACION, MOTIVO_REEVALUACION)
         }
         if (ahoraMs - acuseMs >= VENTANA_FALLBACK_MS) {

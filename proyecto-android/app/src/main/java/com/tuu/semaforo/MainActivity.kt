@@ -100,6 +100,30 @@ class MainActivity : ComponentActivity() {
                             runOnUiThread { aplicarEstado(nuevo) }
                         }
                     },
+                    onReevaluarRojo = {
+                        executor.execute {
+                            val resultado = controller.reevaluarRojo()
+                            val nuevo = controller.estadoActual()
+                            runOnUiThread {
+                                aplicarEstado(nuevo)
+                                val mensaje = when (resultado) {
+                                    SemaforoController.ResultadoReevaluacionRojo.CERRADO_POR_REEVALUACION ->
+                                        "Episodio cerrado tras comprobar los disparadores originales."
+                                    SemaforoController.ResultadoReevaluacionRojo.CERRADO_POR_FALLBACK ->
+                                        "Episodio cerrado por el plazo de 24 horas tras el acuse."
+                                    SemaforoController.ResultadoReevaluacionRojo.SIGUE_ROJO ->
+                                        "El resultado sigue ROJO. El 112 permanece disponible."
+                                    SemaforoController.ResultadoReevaluacionRojo.NO_EVALUABLE ->
+                                        "No se puede cerrar: faltan datos vigentes para comprobar todos los disparadores originales."
+                                    SemaforoController.ResultadoReevaluacionRojo.SIN_ACUSE ->
+                                        "Primero confirma que has leído el aviso."
+                                    SemaforoController.ResultadoReevaluacionRojo.SIN_EPISODIO ->
+                                        "No hay un episodio ROJO abierto."
+                                }
+                                Toast.makeText(this, mensaje, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
                     onResponderAnticoagulantes = { respuesta ->
                         if (anticoagulantesRespuestaEnCurso.compareAndSet(false, true)) {
                             executor.execute {

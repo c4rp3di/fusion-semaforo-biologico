@@ -1,6 +1,7 @@
 package com.tuu.semaforo
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Persistencia del episodio ROJO: el tiempo por sí solo nunca lo cierra. */
@@ -17,7 +18,8 @@ object EpisodiosRojoRepository {
         val cierreMs: Long? = null,
         val recienteHastaMs: Long? = null,
         val tipoAcuse: String? = null,
-        val cerradoPor: String? = null
+        val cerradoPor: String? = null,
+        val reglasDisparadas: Set<String> = emptySet()
     )
 
     private fun texto(json: JSONObject, campo: String): String? =
@@ -44,7 +46,10 @@ object EpisodiosRojoRepository {
                     cierreMs = numero(json, "cierreMs"),
                     tipoAcuse = texto(json, "tipoAcuse"),
                     cerradoPor = texto(json, "cerradoPor"),
-                    motivoCierre = texto(json, "motivoCierre")
+                    motivoCierre = texto(json, "motivoCierre"),
+                    reglasDisparadas = json.optJSONArray("reglasDisparadas")?.let { array ->
+                        (0 until array.length()).mapNotNull { i -> array.optString(i).takeIf { it.isNotBlank() } }
+                    } ?: emptyList()
                 )
             }.getOrNull()
         }
@@ -57,7 +62,8 @@ object EpisodiosRojoRepository {
             cierreMs = reconstruido.cierreMs,
             recienteHastaMs = reconstruido.recienteHastaMs,
             tipoAcuse = reconstruido.tipoAcuse,
-            cerradoPor = reconstruido.cerradoPor
+            cerradoPor = reconstruido.cerradoPor,
+            reglasDisparadas = reconstruido.reglasDisparadas
         )
     }
 
@@ -74,23 +80,39 @@ object EpisodiosRojoRepository {
         )
     }
 
-    /** Llamar tras cada evaluación determinista y su validación de vigencia. */
+    /** Registra nuevos disparadores ROJOS y solo cierra tras acción explícita o fallback. */
     fun actualizarTrasEvaluacion(
         context: Context,
         nivel: String,
-        evaluacionValida: Boolean,
+        reevaluacionSolicitada: Boolean,
+        reevaluacionCompleta: Boolean,
         motivo: String?,
+        reglasDisparadasActuales: Set<String> = emptySet(),
         nowMs: Long = System.currentTimeMillis()
     ): Estado {
         var actual = estado(context, nowMs)
         if (nivel == "ROJO") {
+            val reglasUnidas = if (actual.abierto) {
+                (actual.reglasDisparadas + reglasDisparadasActuales).toSortedSet()
+            } else reglasDisparadasActuales.toSortedSet()
             if (!actual.abierto) {
                 val id = nowMs.toString()
+                val array = JSONArray().apply { reglasUnidas.forEach { put(it) } }
                 BuzonCentral.insertar(
                     context,
                     JSONObject().put("modulo", MODULO).put("estado", "abierto")
                         .put("episodioId", id).put("timestampMs", nowMs)
-                        .put("motivo", motivo ?: JSONObject.NULL).toString()
+                        .put("motivo", motivo ?: JSONObject.NULL)
+                        .put("reglasDisparadas", array).toString()
+                )
+                actual = estado(context, nowMs)
+            } else if (reglasUnidas != actual.reglasDisparadas) {
+                val array = JSONArray().apply { reglasUnidas.forEach { put(it) } }
+                BuzonCentral.insertar(
+                    context,
+                    JSONObject().put("modulo", MODULO).put("tipo", "reglas_actualizadas")
+                        .put("episodioId", actual.episodioId).put("timestampMs", nowMs)
+                        .put("reglasDisparadas", array).toString()
                 )
                 actual = estado(context, nowMs)
             }
@@ -98,8 +120,11 @@ object EpisodiosRojoRepository {
         }
         if (!actual.abierto) return actual
 
-        val decision = EpisodioRojoPolicy.decidirCierre(nivel, evaluacionValida, actual.acuseMs, nowMs)
+        val decision = EpisodioRojoPolicy.decidirCierre(
+            nivel, reevaluacionSolicitada, reevaluacionCompleta, actual.acuseMs, nowMs
+        )
         if (decision != null) {
+            val array = JSONArray().apply { actual.reglasDisparadas.sorted().forEach { put(it) } }
             BuzonCentral.insertar(
                 context,
                 JSONObject().put("modulo", MODULO).put("estado", "cerrado")
@@ -110,6 +135,7 @@ object EpisodiosRojoRepository {
                     .put("tipoAcuse", actual.tipoAcuse ?: "LECTURA")
                     .put("cerradoPor", decision.cerradoPor)
                     .put("motivoCierre", decision.motivo)
+                    .put("reglasDisparadas", array)
                     .toString()
             )
             actual = estado(context, nowMs)

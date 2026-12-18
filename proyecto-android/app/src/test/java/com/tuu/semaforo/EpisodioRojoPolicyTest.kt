@@ -8,28 +8,46 @@ import org.junit.Test
 
 class EpisodioRojoPolicyTest {
     private val acuse = 1_000_000L
-    @Test fun no_cierra_sin_acuse() { assertNull(EpisodioRojoPolicy.decidirCierre("VERDE", true, null, acuse + 99_000_000L)) }
+    @Test fun no_cierra_sin_acuse() { assertNull(EpisodioRojoPolicy.decidirCierre("VERDE", true, true, null, acuse + 99_000_000L)) }
     @Test fun reevaluacion_valida_cierra_con_cerrado_por_reevaluacion() {
-        val d = EpisodioRojoPolicy.decidirCierre("AMARILLO", true, acuse, acuse + 1_000L)
+        val d = EpisodioRojoPolicy.decidirCierre("AMARILLO", true, true, acuse, acuse + 1_000L)
         assertEquals(EpisodioRojoPolicy.CERRADO_POR_REEVALUACION, d?.cerradoPor)
         assertEquals(EpisodioRojoPolicy.MOTIVO_REEVALUACION, d?.motivo)
     }
     @Test fun reevaluacion_roja_o_invalida_no_cierra_antes_del_fallback() {
-        assertNull(EpisodioRojoPolicy.decidirCierre("ROJO", true, acuse, acuse + 1_000L))
-        assertNull(EpisodioRojoPolicy.decidirCierre("VERDE", false, acuse, acuse + 1_000L))
+        assertNull(EpisodioRojoPolicy.decidirCierre("ROJO", true, true, acuse, acuse + 1_000L))
+        assertNull(EpisodioRojoPolicy.decidirCierre("VERDE", true, false, acuse, acuse + 1_000L))
     }
     @Test fun fallback_no_se_activa_antes_de_24_horas_desde_el_acuse() {
-        assertNull(EpisodioRojoPolicy.decidirCierre("INDETERMINADO", false, acuse, acuse + EpisodioRojoPolicy.VENTANA_FALLBACK_MS - 1L))
+        assertNull(EpisodioRojoPolicy.decidirCierre("INDETERMINADO", false, false, acuse, acuse + EpisodioRojoPolicy.VENTANA_FALLBACK_MS - 1L))
     }
     @Test fun fallback_se_activa_a_las_24_horas_desde_el_acuse() {
-        val d = EpisodioRojoPolicy.decidirCierre("INDETERMINADO", false, acuse, acuse + EpisodioRojoPolicy.VENTANA_FALLBACK_MS)
+        val d = EpisodioRojoPolicy.decidirCierre("INDETERMINADO", false, false, acuse, acuse + EpisodioRojoPolicy.VENTANA_FALLBACK_MS)
         assertEquals(EpisodioRojoPolicy.CERRADO_POR_FALLBACK, d?.cerradoPor)
         assertEquals(EpisodioRojoPolicy.MOTIVO_FALLBACK, d?.motivo)
     }
     @Test fun desempate_prioriza_reevaluacion_frente_a_fallback() {
-        val d = EpisodioRojoPolicy.decidirCierre("VERDE", true, acuse, acuse + EpisodioRojoPolicy.VENTANA_FALLBACK_MS)
+        val d = EpisodioRojoPolicy.decidirCierre("VERDE", true, true, acuse, acuse + EpisodioRojoPolicy.VENTANA_FALLBACK_MS)
         assertEquals(EpisodioRojoPolicy.CERRADO_POR_REEVALUACION, d?.cerradoPor)
     }
+    @Test fun refresco_automatico_no_cierra_aunque_haya_datos_validos() {
+        assertNull(
+            EpisodioRojoPolicy.decidirCierre(
+                "VERDE", reevaluacionSolicitada = false, reevaluacionCompleta = true,
+                acuseMs = acuse, ahoraMs = acuse + 1_000L
+            )
+        )
+    }
+
+    @Test fun reevaluacion_explicita_incompleta_no_cierra() {
+        assertNull(
+            EpisodioRojoPolicy.decidirCierre(
+                "VERDE", reevaluacionSolicitada = true, reevaluacionCompleta = false,
+                acuseMs = acuse, ahoraMs = acuse + 1_000L
+            )
+        )
+    }
+
     @Test fun tipo_de_acuse_por_defecto_es_lectura() { assertEquals("LECTURA", EpisodioRojoPolicy.TIPO_ACUSE_LECTURA) }
     @Test fun acepta_solo_los_dos_tipos_de_acuse_documentados() {
         assertEquals("LECTURA", EpisodioRojoPolicy.tipoAcuseValido("LECTURA"))
@@ -52,6 +70,22 @@ class EpisodioRojoPolicyTest {
         assertEquals(90L, estado.abiertoDesdeMs)
         assertEquals(105L, estado.acuseMs)
         assertEquals("IMPLICITO_RESPUESTA_ANTICOAGULANTES", estado.tipoAcuse)
+    }
+
+    @Test fun reconstruye_la_union_de_disparadores_actualizados_del_mismo_episodio() {
+        val eventos = listOf(
+            EpisodioRojoPolicy.EventoPersistido(
+                id = 1, fechaMs = 100, estado = "abierto", episodioId = "E1",
+                timestampMs = 90, reglasDisparadas = listOf("SG-001")
+            ),
+            EpisodioRojoPolicy.EventoPersistido(
+                id = 2, fechaMs = 110, tipo = "reglas_actualizadas", episodioId = "E1",
+                timestampMs = 110, reglasDisparadas = listOf("SG-001", "SG-004")
+            )
+        )
+        val estado = EpisodioRojoPolicy.reconstruirEstado(eventos, 120)
+        assertTrue(estado.abierto)
+        assertEquals(setOf("SG-001", "SG-004"), estado.reglasDisparadas)
     }
 
     @Test fun un_acuse_de_otro_episodio_no_se_asocia() {

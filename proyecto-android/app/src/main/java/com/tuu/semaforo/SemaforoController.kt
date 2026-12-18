@@ -32,6 +32,51 @@ class SemaforoController(context: Context) {
 
     fun acusarRojo(): Boolean = EpisodiosRojoRepository.acusar(app)
 
+    enum class ResultadoReevaluacionRojo {
+        CERRADO_POR_REEVALUACION, CERRADO_POR_FALLBACK, SIGUE_ROJO,
+        NO_EVALUABLE, SIN_ACUSE, SIN_EPISODIO
+    }
+
+    /** Solo esta acción explícita puede cerrar por reevaluación; onResume no cierra. */
+    fun reevaluarRojo(): ResultadoReevaluacionRojo {
+        val now = System.currentTimeMillis()
+        val episodio = EpisodiosRojoRepository.estado(app, now)
+        if (!episodio.abierto) return ResultadoReevaluacionRojo.SIN_EPISODIO
+        if (episodio.acuseMs == null) return ResultadoReevaluacionRojo.SIN_ACUSE
+
+        val elapsed = SystemClock.elapsedRealtime()
+        val boot = try { Settings.Global.getInt(app.contentResolver, Settings.Global.BOOT_COUNT) }
+            catch (_: Exception) { null }
+        val snapshot = MedidasRepository.cargarSnapshot(app, now, elapsed, boot)
+        val evaluacion = EvaluadorTriaje130().evaluar(snapshot.vigentes, now, elapsed, boot)
+        val datos = evaluacion.sanitizacion.datos
+        val nivel = evaluacion.triaje.nivelAlerta
+        val reglasActuales = if (nivel == "ROJO") {
+            ReglasDisparadorasPolicy.detectar(datos, evaluacion.sanitizacion.requiereConfirmacionAnticoagulantes)
+        } else emptySet()
+        val completa = nivel != "ROJO" && ReglasDisparadorasPolicy.reevaluacionCompleta(
+            episodio.reglasDisparadas,
+            datos,
+            evaluacion.sanitizacion.requiereConfirmacionAnticoagulantes
+        )
+        val actualizado = EpisodiosRojoRepository.actualizarTrasEvaluacion(
+            app,
+            nivel,
+            reevaluacionSolicitada = true,
+            reevaluacionCompleta = completa,
+            motivo = evaluacion.triaje.motivoReglaId,
+            reglasDisparadasActuales = reglasActuales,
+            nowMs = now
+        )
+        if (!actualizado.abierto) {
+            return if (actualizado.cerradoPor == EpisodioRojoPolicy.CERRADO_POR_REEVALUACION) {
+                ResultadoReevaluacionRojo.CERRADO_POR_REEVALUACION
+            } else ResultadoReevaluacionRojo.CERRADO_POR_FALLBACK
+        }
+        return if (nivel == "ROJO") ResultadoReevaluacionRojo.SIGUE_ROJO
+        else ResultadoReevaluacionRojo.NO_EVALUABLE
+    }
+
     enum class ResultadoRespuestaAnticoagulantes {
         SIN_RESPUESTA, GUARDADA, GUARDADA_CON_ACUSE_IMPLICITO, ERROR_GUARDADO, ACUSE_NO_REGISTRADO
     }
@@ -77,10 +122,20 @@ class SemaforoController(context: Context) {
             evaluacion.sanitizacion.datos.sintomaSangradoActivo,
             evaluacion.sanitizacion.requiereConfirmacionAnticoagulantes
         )
-        val reevaluacionValida = evaluacion.sanitizacion.validoHastaMs?.let { it >= now } == true &&
-            evaluacion.sanitizacion.medidasValidas.isNotEmpty()
+        val reglasDisparadas = if (nivelMotor == "ROJO") {
+            ReglasDisparadorasPolicy.detectar(
+                evaluacion.sanitizacion.datos,
+                evaluacion.sanitizacion.requiereConfirmacionAnticoagulantes
+            )
+        } else emptySet()
         val episodio = EpisodiosRojoRepository.actualizarTrasEvaluacion(
-            app, nivelMotor, reevaluacionValida, evaluacion.triaje.motivoReglaId, now
+            app,
+            nivelMotor,
+            reevaluacionSolicitada = false,
+            reevaluacionCompleta = false,
+            motivo = evaluacion.triaje.motivoReglaId,
+            reglasDisparadasActuales = reglasDisparadas,
+            nowMs = now
         )
         val variablesClinicas = CatalogoMedidas.todas
             .filterValues { !it.trendOnly && !it.persistente }
@@ -126,6 +181,7 @@ class SemaforoController(context: Context) {
             numeroEmergencias = numero,
             recomendacion = recomendacion(nivel),
             rojoAbierto = episodio.abierto,
+            rojoAcusado = episodio.acuseMs != null,
             preguntarAnticoagulantes = preguntarAnticoagulantes,
             rojoRecienteHastaMs = episodio.recienteHastaMs,
             eventos = eventos,
