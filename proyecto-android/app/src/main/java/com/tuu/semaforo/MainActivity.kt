@@ -231,11 +231,13 @@ class MainActivity : ComponentActivity() {
 
     private fun generarExplicacionCompleta() {
         if (medPsyRunning) return
+
         medPsyRunning = true
         cancelarMedPsy.set(false)
         medPsyStopReason.set(0)
         medPsyTimeoutTask?.cancel(false)
         uiState = uiState.copy(medPsy = uiState.medPsy.iniciar())
+
         medPsyTimeoutTask = medPsyTimeoutExecutor.schedule({
             if (medPsyStopReason.compareAndSet(0, 2)) {
                 cancelarMedPsy.set(true)
@@ -247,31 +249,58 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }, MedPsyExplainer.TIMEOUT_EXPLICADOR_MS, TimeUnit.MILLISECONDS)
+
         medPsyExecutor.execute {
             try {
-            val explicacion = runCatching {
-                val datos = controller.datosParaExplicacion()
-                MedPsyExplainer().explicar(ModelInstaller.rutaModelo(applicationContext), datos.triaje, datos.datosClave) {
-                    cancelarMedPsy.get()
+                val explicacion = runCatching {
+                    val datos = controller.datosParaExplicacion()
+                    MedPsyExplainer().explicar(
+                        ModelInstaller.rutaModelo(applicationContext),
+                        datos.triaje,
+                        datos.datosClave
+                    ) {
+                        cancelarMedPsy.get()
+                    }
+                }.getOrElse { error ->
+                    val datos = runCatching { controller.datosParaExplicacion() }.getOrNull()
+                    if (datos != null) {
+                        MedPsyExplainer.fallback(
+                            datos.triaje,
+                            "excepcion:${error.javaClass.simpleName}"
+                        )
+                    } else {
+                        null
+                    }
                 }
-            }.getOrElse { error ->
-                val datos = runCatching { controller.datosParaExplicacion() }.getOrNull()
-                if (datos != null) MedPsyExplainer.fallback(datos.triaje, "excepcion:${error.javaClass.simpleName}") else null
-            }
-            medPsyTimeoutTask?.cancel(false)
-            runOnUiThread {
-                when (medPsyStopReason.get()) {
-                    2 -> uiState = uiState.copy(medPsy = uiState.medPsy.finalizarTimeout())
-                    1 -> uiState = uiState.copy(medPsy = uiState.medPsy.finalizarCancelacion())
-                    else -> if (cancelarMedPsy.get() || explicacion?.cancelada == true) {
-                        uiState = uiState.copy(medPsy = uiState.medPsy.finalizarCancelacion())
-                    } else if (explicacion != null) uiState = uiState.copy(medPsy = uiState.medPsy.completar(
-                        explicacion.explicacion, explicacion.fuente, explicacion.salidaCruda
-                    ))
-                else uiState = uiState.copy(medPsy = uiState.medPsy.fallback(
-                    "No se pudo obtener el resultado actual. Completa o actualiza los datos y vuelve a intentarlo."
-                ))
-            }
+
+                medPsyTimeoutTask?.cancel(false)
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        val nuevoEstado = when (medPsyStopReason.get()) {
+                            2 -> uiState.medPsy.finalizarTimeout()
+                            1 -> uiState.medPsy.finalizarCancelacion()
+                            else -> {
+                                when {
+                                    cancelarMedPsy.get() || explicacion?.cancelada == true ->
+                                        uiState.medPsy.finalizarCancelacion()
+
+                                    explicacion != null ->
+                                        uiState.medPsy.completar(
+                                            explicacion.explicacion,
+                                            explicacion.fuente,
+                                            explicacion.salidaCruda
+                                        )
+
+                                    else ->
+                                        uiState.medPsy.fallback(
+                                            "No se pudo obtener el resultado actual. Completa o actualiza los datos y vuelve a intentarlo."
+                                        )
+                                }
+                            }
+                        }
+                        uiState = uiState.copy(medPsy = nuevoEstado)
+                    }
+                }
             } finally {
                 medPsyTimeoutTask?.cancel(false)
                 medPsyRunning = false
