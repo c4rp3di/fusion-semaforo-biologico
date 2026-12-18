@@ -196,8 +196,15 @@ class AjustesActivity : Activity() {
         val repeticion: Int
     )
 
+    private data class MedicionCompute(
+        val perfil: String,
+        val repeticion: Int,
+        val tokens: Int,
+        val computeMs: Double
+    )
+
     /**
-     * Repite Vulkan 4/6 hilos tres veces, alternando el orden por parejas.
+     * Repite Vulkan 6/8 hilos tres veces, alternando el orden por parejas.
      * Cada inferencia crea y libera el motor; la configuración se aplica antes
      * de cada carga. El mismo caso ResultadoTriaje se reutiliza en las seis.
      */
@@ -209,14 +216,14 @@ class AjustesActivity : Activity() {
         }
 
         // Tres repeticiones por configuración. El orden de cada pareja se
-        // alterna para compensar calentamiento/deriva temporal: (4,6),(6,4),(4,6).
+        // alterna para compensar calentamiento/deriva temporal: (6,8),(8,6),(6,8).
         val perfiles = listOf(
-            PerfilBenchmark("VULKAN_4_HILOS", 99, 4, 1),
             PerfilBenchmark("VULKAN_6_HILOS", 99, 6, 1),
+            PerfilBenchmark("VULKAN_8_HILOS", 99, 8, 1),
+            PerfilBenchmark("VULKAN_8_HILOS", 99, 8, 2),
             PerfilBenchmark("VULKAN_6_HILOS", 99, 6, 2),
-            PerfilBenchmark("VULKAN_4_HILOS", 99, 4, 2),
-            PerfilBenchmark("VULKAN_4_HILOS", 99, 4, 3),
-            PerfilBenchmark("VULKAN_6_HILOS", 99, 6, 3)
+            PerfilBenchmark("VULKAN_6_HILOS", 99, 6, 3),
+            PerfilBenchmark("VULKAN_8_HILOS", 99, 8, 3)
         )
         pruebaEnCurso = true
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -225,22 +232,23 @@ class AjustesActivity : Activity() {
         btnBateria.isEnabled = false
         btnCopiar.isEnabled = false
         diagnostico.setLength(0)
-        salida.text = "Preparando batería de 6 inferencias Vulkan…\nNo cierres la aplicación ni cambies de pantalla."
+        salida.text = "Preparando batería Vulkan 6 vs 8 hilos (6 inferencias)…\nNo cierres la aplicación ni cambies de pantalla."
 
         Thread {
             val inicioTotal = SystemClock.elapsedRealtime()
             val informe = StringBuilder()
             val resultadosVelocidad = mutableListOf<Triple<String, Int, Double>>()
+            val resultadosCompute = mutableListOf<MedicionCompute>()
             val power = getSystemService(POWER_SERVICE) as PowerManager
             val caso = casoEjemplo(false) // mismo ResultadoTriaje para las seis inferencias
-            informe.append("SEMAFORO_BIOLOGICO_MEDPSY_BENCHMARK_V2_REPETICIONES\n")
+            informe.append("SEMAFORO_BIOLOGICO_MEDPSY_BENCHMARK_V3_6_VS_8_HILOS\n")
             informe.append("fecha_epoch_ms=").append(System.currentTimeMillis()).append('\n')
             informe.append("modelo=").append(MedPsyExplainer.MODELO).append('\n')
             informe.append("modelo_sha256_esperado=").append(MedPsyExplainer.SHA256_ESPERADO).append('\n')
             informe.append("dispositivo=").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n')
             informe.append("android_api=").append(Build.VERSION.SDK_INT).append('\n')
             informe.append("caso_prueba=sepsis_ejemplo_sintetico; mismo ResultadoTriaje y prompt en las seis ejecuciones\n")
-            informe.append("diseno=3 repeticiones por perfil; orden alternado (4,6),(6,4),(4,6); pausa 5s entre inferencias\n")
+            informe.append("diseno=3 repeticiones por perfil; orden alternado (6,8),(8,6),(6,8); pausa 5s entre inferencias\n")
             informe.append("contexto=2048; max_tokens=").append(MedPsyExplainer.N_PREDICT_EXPLICADOR).append("; muestreo=greedy\n")
             informe.append("nota=No se incluyen medidas, prompt, respuesta cruda ni historial clinico.\n\n")
 
@@ -294,8 +302,20 @@ class AjustesActivity : Activity() {
                         informe.append("finish_reason=").append(gen.optString("finish_reason", "NO_DISPONIBLE")).append("; last_error=").append(gen.optString("last_error", "NO_DISPONIBLE")).append('\n')
                         informe.append("prompt_tokens=").append(gen.optInt("prompt_tokens", -1)).append("; generated_tokens=").append(gen.optInt("generated_tokens", -1)).append('\n')
                         val tps = gen.optDouble("tokens_per_second", -1.0)
+                        val generatedTokens = gen.optInt("generated_tokens", -1)
+                        val computeMs = gen.optDouble("generation_compute_ms", -1.0)
+                        val computeTps = if (generatedTokens > 0 && computeMs > 0.0) generatedTokens * 1000.0 / computeMs else -1.0
+                        val computeMsPerToken = if (generatedTokens > 0 && computeMs > 0.0) computeMs / generatedTokens else -1.0
                         if (integridad.valido && tps > 0.0) resultadosVelocidad.add(Triple(perfil.nombre, perfil.repeticion, tps))
-                        informe.append("prompt_eval_ms=").append(gen.optDouble("prompt_eval_ms", -1.0)).append("; generation_compute_ms=").append(gen.optDouble("generation_compute_ms", -1.0)).append("; sampling_ms=").append(gen.optDouble("sampling_ms", -1.0)).append("; tokens_per_second=").append(tps).append('\n')
+                        if (integridad.valido && generatedTokens > 0 && computeMs > 0.0) {
+                            resultadosCompute.add(MedicionCompute(perfil.nombre, perfil.repeticion, generatedTokens, computeMs))
+                        }
+                        informe.append("prompt_eval_ms=").append(gen.optDouble("prompt_eval_ms", -1.0))
+                            .append("; generation_compute_ms=").append(computeMs)
+                            .append("; generation_compute_ms_per_token=").append(computeMsPerToken)
+                            .append("; generation_compute_tokens_per_second=").append(computeTps)
+                            .append("; sampling_ms=").append(gen.optDouble("sampling_ms", -1.0))
+                            .append("; tokens_per_second=").append(tps).append('\n')
                         val thermalFin = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) power.currentThermalStatus else -1
                         informe.append("thermal_status_fin=").append(thermalFin).append('\n')
                         informe.append("gpu_layers_confirmed=").append(native.optString("gpu_layers_confirmed", "NO_DISPONIBLE")).append("; gpu_layers_offloaded=").append(native.optInt("gpu_layers_offloaded", -1)).append("; gpu_layers_total_reported=").append(native.optInt("gpu_layers_total_reported", -1)).append('\n')
@@ -347,14 +367,43 @@ class AjustesActivity : Activity() {
                     }
                 }
                 val medias = resultadosVelocidad.groupBy { it.first }.mapValues { it.value.map { v -> v.third }.average() }
-                if (medias.containsKey("VULKAN_4_HILOS") && medias.containsKey("VULKAN_6_HILOS")) {
-                    val m4 = medias.getValue("VULKAN_4_HILOS")
+                if (medias.containsKey("VULKAN_6_HILOS") && medias.containsKey("VULKAN_8_HILOS")) {
                     val m6 = medias.getValue("VULKAN_6_HILOS")
-                    informe.append("diferencia_media_6_vs_4_pct=")
-                        .append(String.format(java.util.Locale.US, "%.2f", (m6 - m4) / m4 * 100.0)).append('\n')
-                    informe.append("mejor_media=").append(if (m6 > m4) "VULKAN_6_HILOS" else "VULKAN_4_HILOS").append('\n')
+                    val m8 = medias.getValue("VULKAN_8_HILOS")
+                    informe.append("diferencia_media_8_vs_6_pct=")
+                        .append(String.format(java.util.Locale.US, "%.2f", (m8 - m6) / m6 * 100.0)).append('\n')
+                    informe.append("mejor_media=").append(if (m8 > m6) "VULKAN_8_HILOS" else "VULKAN_6_HILOS").append('\n')
                 } else {
                     informe.append("comparacion_media=INCOMPLETA; revisar perfiles omitidos o fallidos\n")
+                }
+                resultadosCompute.groupBy { it.perfil }.forEach { (nombre, filas) ->
+                    val totalTokens = filas.sumOf { it.tokens }
+                    val totalComputeMs = filas.sumOf { it.computeMs }
+                    val pooledTps = if (totalComputeMs > 0.0) totalTokens * 1000.0 / totalComputeMs else 0.0
+                    val mediaMsToken = if (totalTokens > 0) totalComputeMs / totalTokens else 0.0
+                    informe.append("GENERATION_COMPUTE_").append(nombre)
+                        .append(": n=").append(filas.size)
+                        .append("; tokens_totales=").append(totalTokens)
+                        .append("; compute_ms_total=").append(String.format(java.util.Locale.US, "%.1f", totalComputeMs))
+                        .append("; compute_ms_por_token=").append(String.format(java.util.Locale.US, "%.2f", mediaMsToken))
+                        .append("; compute_tok_s_agrupado=").append(String.format(java.util.Locale.US, "%.4f", pooledTps))
+                        .append('\n')
+                }
+                val compute6 = resultadosCompute.filter { it.perfil == "VULKAN_6_HILOS" }
+                val compute8 = resultadosCompute.filter { it.perfil == "VULKAN_8_HILOS" }
+                if (compute6.size == 3 && compute8.size == 3) {
+                    val map6 = compute6.associateBy { it.repeticion }
+                    val map8 = compute8.associateBy { it.repeticion }
+                    (1..3).forEach { rep ->
+                        val a = map6[rep]
+                        val b = map8[rep]
+                        if (a != null && b != null && a.computeMs > 0.0 && b.computeMs > 0.0 && a.tokens > 0 && b.tokens > 0) {
+                            val ms6 = a.computeMs / a.tokens
+                            val ms8 = b.computeMs / b.tokens
+                            informe.append("pareja_").append(rep).append("_mejora_compute_8_vs_6_pct=")
+                                .append(String.format(java.util.Locale.US, "%.2f", (ms6 - ms8) / ms6 * 100.0)).append('\n')
+                        }
+                    }
                 }
             }
             informe.append("duracion_total_ms=").append(SystemClock.elapsedRealtime() - inicioTotal).append('\n')
