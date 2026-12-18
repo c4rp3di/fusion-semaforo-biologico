@@ -283,7 +283,9 @@ class AjustesActivity : Activity() {
                         val wallMs = SystemClock.elapsedRealtime() - inicioPerfil
                         val native = try { JSONObject(snapshot) } catch (_: Exception) { JSONObject() }
                         val gen = native.optJSONObject("last_generation") ?: JSONObject()
-                        val integridad = BenchmarkIntegrity.validar(snapshot, perfil.threads, perfil.gpuLayers)
+                        val integridadNativa = BenchmarkIntegrity.validar(snapshot, perfil.threads, perfil.gpuLayers)
+                        val integridad = if (e.fuente == "MEDPSY") integridadNativa
+                            else BenchmarkIntegrity.Resultado(false, "FUENTE_NO_MEDPSY_" + (e.fallbackMotivo ?: "FALLBACK"))
                         informe.append("estado=").append(if (integridad.valido) "COMPLETADO" else "INVALIDO_INTEGRIDAD").append('\n')
                         informe.append("integridad=").append(if (integridad.valido) "VALIDA" else "INVALIDA").append("; motivo=").append(integridad.motivo).append('\n')
                         informe.append("fuente=").append(e.fuente).append("; fallback_motivo=").append(e.fallbackMotivo ?: "NINGUNO").append('\n')
@@ -303,7 +305,9 @@ class AjustesActivity : Activity() {
                     } catch (t: Throwable) {
                         informe.append("estado=ERROR; tipo=").append(t.javaClass.simpleName)
                             .append("; mensaje=").append(t.message ?: "sin detalle").append('\n')
-                        try { NativeIA.freeEngine() } catch (_: Throwable) { }
+                        synchronized(NativeIA.engineSessionLock) {
+                            try { NativeIA.freeEngine() } catch (_: Throwable) { }
+                        }
                     }
                     informe.append('\n')
                 }
