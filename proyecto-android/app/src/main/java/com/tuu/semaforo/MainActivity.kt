@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
     private val medPsyExecutor = Executors.newSingleThreadExecutor()
     private val cancelarMedPsy = AtomicBoolean(false)
     @Volatile private var medPsyRunning = false
+    private val anticoagulantesRespuestaEnCurso = AtomicBoolean(false)
 
     private val diagnosticoLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
@@ -91,6 +92,25 @@ class MainActivity : ComponentActivity() {
                             controller.acusarRojo()
                             val nuevo = controller.estadoActual()
                             runOnUiThread { aplicarEstado(nuevo) }
+                        }
+                    },
+                    onResponderAnticoagulantes = { respuesta ->
+                        if (anticoagulantesRespuestaEnCurso.compareAndSet(false, true)) {
+                            executor.execute {
+                                val resultado = controller.responderAnticoagulantes(respuesta)
+                                val nuevo = controller.estadoActual()
+                                runOnUiThread {
+                                    anticoagulantesRespuestaEnCurso.set(false)
+                                    aplicarEstado(nuevo)
+                                    when (resultado) {
+                                        SemaforoController.ResultadoRespuestaAnticoagulantes.ERROR_GUARDADO ->
+                                            Toast.makeText(this, "No se pudo guardar la confirmación. El aviso ROJO continúa.", Toast.LENGTH_LONG).show()
+                                        SemaforoController.ResultadoRespuestaAnticoagulantes.ACUSE_NO_REGISTRADO ->
+                                            Toast.makeText(this, "Confirmación guardada, pero no se pudo registrar el acuse. Usa «He leído el aviso» cuando corresponda.", Toast.LENGTH_LONG).show()
+                                        else -> Unit
+                                    }
+                                }
+                            }
                         }
                     },
                     onGuardarOnboarding = { fecha, anio, pais, respuestas ->

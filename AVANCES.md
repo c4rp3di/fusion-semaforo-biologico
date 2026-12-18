@@ -545,3 +545,13 @@ Ningún bloque se marca CERRADO solo por existir una pantalla o compilar. Para l
 - Se retiró el Toast que afirmaba que los eventos estaban cifrados sin que la acción demostrara ese hecho. Ajustes presenta ahora una nota no interactiva que informa de que la gestión completa y el borrado total no están disponibles.
 - Se añadió `SemaforoNavegacionTest` para fijar las únicas secciones expuestas: Panel, Historial y Ajustes.
 - Esta corrección no implementa chat, administración de datos ni borrado; evita ofrecer acciones engañosas mientras esos bloques sigan pendientes.
+
+
+## UX SG-014-bis — confirmación de anticoagulantes en banner ROJO — en CI
+
+- El banner pregunta «¿Tomas anticoagulantes ahora?» únicamente cuando el motor devuelve ROJO, hay sangrado activo y el sanitizador exige confirmación por ausencia/caducidad.
+- «Sí»: guarda una confirmación manual reciente; no registra acuse, por lo que el episodio permanece abierto bajo SG-014.
+- «No»: guarda una confirmación manual reciente y registra el acuse implícito `IMPLICITO_RESPUESTA_ANTICOAGULANTES`; la reevaluación posterior sigue gobernada por la política ROJO existente.
+- «No lo sé»: no guarda dato ni acuse; el ROJO y la pregunta permanecen. El botón 112 sigue visible en todas las variantes.
+- La política permite solo `LECTURA` y `IMPLICITO_RESPUESTA_ANTICOAGULANTES` como tipos de acuse; se añaden tests puros para la condición de aparición y los valores permitidos.
+- No se modifican Safety Gate, motor determinista ni contrato 1.3.0. El bloque sigue parcialmente abierto hasta CI verde y validación de persistencia/reconstrucción; pruebas físicas en Xiaomi permanecen en cola.

@@ -3,6 +3,19 @@ package com.tuu.semaforo
 /** Política pura del ciclo de vida ROJO. No decide ni modifica el nivel clínico. */
 internal object EpisodioRojoPolicy {
     const val TIPO_ACUSE_LECTURA = "LECTURA"
+    const val TIPO_ACUSE_IMPLICITO_ANTICOAGULANTES = "IMPLICITO_RESPUESTA_ANTICOAGULANTES"
+
+    fun tipoAcuseValido(tipo: String): String? = when (tipo) {
+        TIPO_ACUSE_LECTURA, TIPO_ACUSE_IMPLICITO_ANTICOAGULANTES -> tipo
+        else -> null
+    }
+
+    /** La pregunta solo corresponde al disparo conservador SG-014-bis. */
+    fun debePreguntarAnticoagulantes(
+        nivel: String,
+        sangradoActivo: Boolean?,
+        requiereConfirmacionAnticoagulantes: Boolean
+    ): Boolean = nivel == "ROJO" && sangradoActivo == true && requiereConfirmacionAnticoagulantes
     const val CERRADO_POR_REEVALUACION = "REEVALUACION"
     const val CERRADO_POR_FALLBACK = "FALLBACK_24H"
     const val MOTIVO_REEVALUACION = "REEVALUACION_NO_ROJA"

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
 import com.tuu.semaforo.triaje.EvaluadorTriaje130
+import com.tuu.semaforo.triaje.Procedencia
 import com.tuu.semaforo.medpsy.ModelInstaller
 import com.tuu.semaforo.triaje.MedidasRepository
 import com.tuu.semaforo.ui.EventoHistorialUi
@@ -29,6 +30,23 @@ class SemaforoController(context: Context) {
 
     fun acusarRojo(): Boolean = EpisodiosRojoRepository.acusar(app)
 
+    enum class ResultadoRespuestaAnticoagulantes {
+        SIN_RESPUESTA, GUARDADA, GUARDADA_CON_ACUSE_IMPLICITO, ERROR_GUARDADO, ACUSE_NO_REGISTRADO
+    }
+
+    /** "No" guarda y acusa implícitamente; "Sí" guarda sin acuse; null no escribe. */
+    fun responderAnticoagulantes(respuesta: Boolean?): ResultadoRespuestaAnticoagulantes {
+        if (respuesta == null) return ResultadoRespuestaAnticoagulantes.SIN_RESPUESTA
+        val guardada = MedidasRepository.guardarMedida(app, "toma_anticoagulantes", respuesta, Procedencia.MANUAL)
+        if (!guardada) return ResultadoRespuestaAnticoagulantes.ERROR_GUARDADO
+        if (respuesta) return ResultadoRespuestaAnticoagulantes.GUARDADA
+        val acuse = EpisodiosRojoRepository.acusar(
+            app, tipoAcuse = EpisodioRojoPolicy.TIPO_ACUSE_IMPLICITO_ANTICOAGULANTES
+        )
+        return if (acuse) ResultadoRespuestaAnticoagulantes.GUARDADA_CON_ACUSE_IMPLICITO
+        else ResultadoRespuestaAnticoagulantes.ACUSE_NO_REGISTRADO
+    }
+
     data class DatosParaExplicacion(val triaje: com.tuu.semaforo.triaje.ResultadoTriaje, val datosClave: Set<String>)
 
     /** Snapshot determinista de solo lectura para explicar el resultado actual. */
@@ -51,6 +69,11 @@ class SemaforoController(context: Context) {
         val medidas = MedidasRepository.cargarMedidas(app, now, elapsed, boot)
         val evaluacion = EvaluadorTriaje130().evaluar(medidas, now, elapsed, boot)
         val nivelMotor = evaluacion.triaje.nivelAlerta
+        val preguntarAnticoagulantes = EpisodioRojoPolicy.debePreguntarAnticoagulantes(
+            nivelMotor,
+            evaluacion.sanitizacion.datos.sintomaSangradoActivo,
+            evaluacion.sanitizacion.requiereConfirmacionAnticoagulantes
+        )
         val reevaluacionValida = evaluacion.sanitizacion.validoHastaMs?.let { it >= now } == true &&
             evaluacion.sanitizacion.medidasValidas.isNotEmpty()
         val episodio = EpisodiosRojoRepository.actualizarTrasEvaluacion(
@@ -94,6 +117,7 @@ class SemaforoController(context: Context) {
             numeroEmergencias = numero,
             recomendacion = recomendacion(nivel),
             rojoAbierto = episodio.abierto,
+            preguntarAnticoagulantes = preguntarAnticoagulantes,
             rojoRecienteHastaMs = episodio.recienteHastaMs,
             eventos = eventos,
             tendencias = tendencias,

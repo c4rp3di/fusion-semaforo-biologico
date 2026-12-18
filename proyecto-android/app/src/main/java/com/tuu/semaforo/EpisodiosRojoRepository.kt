@@ -67,6 +67,7 @@ object EpisodiosRojoRepository {
     }
 
     fun acusar(context: Context, nowMs: Long = System.currentTimeMillis(), tipoAcuse: String = "LECTURA"): Boolean {
+        val tipoValidado = EpisodioRojoPolicy.tipoAcuseValido(tipoAcuse) ?: return false
         val actual = estado(context, nowMs)
         val id = actual.episodioId ?: return false
         if (!actual.abierto || actual.acuseMs != null) return false
@@ -74,7 +75,7 @@ object EpisodiosRojoRepository {
             context,
             JSONObject().put("modulo", MODULO).put("tipo", "acuse")
                 .put("episodioId", id).put("timestampMs", nowMs)
-                .put("tipoAcuse", tipoAcuse.takeIf { it == "LECTURA" } ?: "LECTURA").toString()
+                .put("tipoAcuse", tipoValidado).toString()
         )
     }
 
