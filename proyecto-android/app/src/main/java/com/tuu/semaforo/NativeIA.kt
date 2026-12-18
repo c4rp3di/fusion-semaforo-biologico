@@ -35,6 +35,8 @@ object NativeIA {
     // aplica el prefijo oficial Qwen3 de thinking desactivado.
     external fun formatQwen3NoThinkingPrompt(systemPrompt: String, userMessage: String): String
     external fun generate(prompt: String, maxTokens: Int): String
+    external fun cancelGeneration()
+    external fun resetGenerationCancellation()
     external fun freeEngine()
 
     // Bloque 3, Motor A: DSP de audio (PCM 16-bit mono 16 kHz)

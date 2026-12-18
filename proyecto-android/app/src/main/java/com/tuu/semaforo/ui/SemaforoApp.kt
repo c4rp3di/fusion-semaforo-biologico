@@ -84,7 +84,8 @@ data class SemaforoUiState(
     val chatMensajes: List<String> = emptyList(),
     val chatSugerencias: List<String> = emptyList(),
     val diagnosticoTexto: String? = null,
-    val diagnosticoGenerando: Boolean = false
+    val diagnosticoGenerando: Boolean = false,
+    val medPsy: MedPsyUiState = MedPsyUiState()
 )
 
 @Composable
@@ -105,10 +106,15 @@ fun SemaforoApp(
     onNumeroEmergenciasChange: (String) -> Unit,
     onGenerarDiagnostico: () -> Unit,
     onCopiarDiagnostico: () -> Unit,
-    onExportarDiagnostico: () -> Unit
+    onExportarDiagnostico: () -> Unit,
+    onExplicacionBasica: () -> Unit,
+    onGenerarExplicacionCompleta: () -> Unit,
+    onCancelarExplicacion: () -> Unit,
+    onToggleSalidaCruda: (Boolean) -> Unit
 ) {
     var seccion by rememberSaveable { mutableStateOf(SeccionUi.PANEL) }
     var mostrarAcuse by remember { mutableStateOf(false) }
+    var mostrarAvisoMedPsy by remember { mutableStateOf(false) }
 
     Scaffold(
         contentWindowInsets = WindowInsets.navigationBars,
@@ -145,7 +151,7 @@ fun SemaforoApp(
                 if (!state.onboardingCompletado) {
                     OnboardingScreen(Modifier.fillMaxSize(), onGuardarOnboarding)
                 } else when (seccion) {
-                    SeccionUi.PANEL -> PanelScreen(state, Modifier.fillMaxSize(), onAnalizarVoz, onAnalizarImagen, onIntroducirMedidas, onAbrirEmergencias)
+                    SeccionUi.PANEL -> PanelScreen(state, Modifier.fillMaxSize(), onAnalizarVoz, onAnalizarImagen, onIntroducirMedidas, onAbrirEmergencias, onExplicacionBasica, { mostrarAvisoMedPsy = true }, onCancelarExplicacion, onToggleSalidaCruda)
                     SeccionUi.HISTORIAL -> HistorialScreen(state, Modifier.fillMaxSize(), onExportarPdf, onAbrirEmergencias)
                     SeccionUi.CHAT -> ChatScreen(state, Modifier.fillMaxSize(), onEnviarChat)
                     SeccionUi.AJUSTES -> AjustesScreen(
@@ -157,6 +163,16 @@ fun SemaforoApp(
                 }
             }
         }
+    }
+
+    if (mostrarAvisoMedPsy) {
+        AlertDialog(
+            onDismissRequest = { mostrarAvisoMedPsy = false },
+            title = { Text("Explicación completa") },
+            text = { Text("La explicación local puede tardar aproximadamente 1–2 minutos. Puedes cancelarla en cualquier momento. El nivel del semáforo no cambiará.") },
+            confirmButton = { TextButton(onClick = { mostrarAvisoMedPsy = false; onGenerarExplicacionCompleta() }) { Text("Continuar") } },
+            dismissButton = { TextButton(onClick = { mostrarAvisoMedPsy = false }) { Text("Ahora no") } }
+        )
     }
 
     if (mostrarAcuse) {
@@ -184,7 +200,11 @@ private fun PanelScreen(
     onAnalizarVoz: () -> Unit,
     onAnalizarImagen: () -> Unit,
     onIntroducirMedidas: () -> Unit,
-    onEmergencias: () -> Unit
+    onEmergencias: () -> Unit,
+    onExplicacionBasica: () -> Unit,
+    onPedirExplicacionCompleta: () -> Unit,
+    onCancelarExplicacion: () -> Unit,
+    onToggleSalidaCruda: (Boolean) -> Unit
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -201,6 +221,7 @@ private fun PanelScreen(
         if (state.confirmacionesPendientes.isNotEmpty()) item { ConfirmacionesCard(state.confirmacionesPendientes) }
         item { AccionesCard(onAnalizarVoz, onAnalizarImagen, onIntroducirMedidas) }
         item { RecomendacionCard(state.recomendacion) }
+        item { ExplicacionCard(state.medPsy, onExplicacionBasica, onPedirExplicacionCompleta, onCancelarExplicacion, onToggleSalidaCruda) }
         item { TimelineCard(state.eventos.take(4)) }
         item { TendenciasCard(state.tendencias, state.diasConDatos) }
         item { Spacer(Modifier.height(84.dp)) }
@@ -644,4 +665,52 @@ private fun textoNivel(nivel: NivelUi): String = when (nivel) {
     NivelUi.DESACTUALIZADO -> "DESACTUALIZADO"
     NivelUi.ROJO_RECIENTE -> "ROJO reciente"
     NivelUi.ABSTENCION_MENOR -> "Abstención por edad"
+}
+
+
+@Composable
+private fun ExplicacionCard(
+    state: MedPsyUiState,
+    onBasica: () -> Unit,
+    onCompleta: () -> Unit,
+    onCancelar: () -> Unit,
+    onToggleSalidaCruda: (Boolean) -> Unit
+) {
+    Card {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("Explicación del resultado", fontWeight = FontWeight.Bold)
+            Button(onClick = onBasica, modifier = Modifier.fillMaxWidth()) {
+                Text("Explicación básica (texto fijo)")
+            }
+            OutlinedButton(
+                onClick = onCompleta,
+                enabled = state.estado != MedPsyEstadoUi.GENERANDO,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Explicación completa (puede tardar ~1–2 min)") }
+            if (state.estado == MedPsyEstadoUi.GENERANDO) {
+                Text("Generando explicación local… El nivel clínico permanece sin cambios.")
+                OutlinedButton(onClick = onCancelar, modifier = Modifier.fillMaxWidth()) { Text("Cancelar explicación") }
+            }
+            if (!state.texto.isNullOrBlank()) {
+                Text(state.texto)
+                Text(
+                    when (state.estado) {
+                        MedPsyEstadoUi.BASICA -> "Texto fijo · vía rápida"
+                        MedPsyEstadoUi.FALLBACK -> "Texto fijo · MedPsy no disponible o salida rechazada"
+                        MedPsyEstadoUi.CANCELADO -> "Generación cancelada"
+                        else -> state.fuente ?: "Explicación local"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (state.salidaCruda != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Mostrar salida cruda de diagnóstico", modifier = Modifier.weight(1f))
+                    Switch(checked = state.mostrarSalidaCruda, onCheckedChange = onToggleSalidaCruda)
+                }
+                if (state.mostrarSalidaCruda) Text(state.salidaCruda, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
 }

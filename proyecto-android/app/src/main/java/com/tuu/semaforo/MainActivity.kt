@@ -16,6 +16,12 @@ import androidx.core.content.ContextCompat
 import com.tuu.semaforo.ui.SemaforoApp
 import com.tuu.semaforo.ui.SemaforoTheme
 import com.tuu.semaforo.ui.SemaforoUiState
+import com.tuu.semaforo.ui.MedPsyUiState
+import com.tuu.semaforo.ui.MedPsyEstadoUi
+import com.tuu.semaforo.medpsy.MedPsyExplainer
+import com.tuu.semaforo.medpsy.ModelInstaller
+import com.tuu.semaforo.medpsy.TextosFijos
+import java.util.concurrent.atomic.AtomicBoolean
 import android.widget.Toast
 import java.util.concurrent.Executors
 
@@ -25,6 +31,8 @@ class MainActivity : ComponentActivity() {
     private var uiState by mutableStateOf(SemaforoUiState())
     private var accionPendiente: String? = null
     private val executor = Executors.newSingleThreadExecutor()
+    private val medPsyExecutor = Executors.newSingleThreadExecutor()
+    private val cancelarMedPsy = AtomicBoolean(false)
 
     private val diagnosticoLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
@@ -109,7 +117,11 @@ class MainActivity : ComponentActivity() {
                     onCopiarDiagnostico = ::copiarVolcadoDiagnostico,
                     onExportarDiagnostico = {
                         if (!uiState.diagnosticoTexto.isNullOrBlank()) diagnosticoLauncher.launch("Semaforo-Biologico-Diagnostico.txt")
-                    }
+                    },
+                    onExplicacionBasica = ::mostrarExplicacionBasica,
+                    onGenerarExplicacionCompleta = ::generarExplicacionCompleta,
+                    onCancelarExplicacion = ::cancelarExplicacionCompleta,
+                    onToggleSalidaCruda = { mostrar -> uiState = uiState.copy(medPsy = uiState.medPsy.alternarSalidaCruda(mostrar)) }
                 )
             }
         }
@@ -183,6 +195,49 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun mostrarExplicacionBasica() {
+        val nivel = when (uiState.nivel) {
+            com.tuu.semaforo.ui.NivelUi.VERDE -> "VERDE"
+            com.tuu.semaforo.ui.NivelUi.AMARILLO -> "AMARILLO"
+            com.tuu.semaforo.ui.NivelUi.ROJO -> "ROJO"
+            com.tuu.semaforo.ui.NivelUi.ABSTENCION_MENOR -> "ABSTENCION_MENOR"
+            else -> "INDETERMINADO"
+        }
+        uiState = uiState.copy(medPsy = MedPsyUiState(estado = MedPsyEstadoUi.BASICA, texto = TextosFijos.texto(nivel), fuente = "TEXTO_FIJO"))
+    }
+
+    private fun generarExplicacionCompleta() {
+        if (uiState.medPsy.estado == MedPsyEstadoUi.GENERANDO) return
+        cancelarMedPsy.set(false)
+        uiState = uiState.copy(medPsy = uiState.medPsy.iniciar())
+        medPsyExecutor.execute {
+            val explicacion = runCatching {
+                val datos = controller.datosParaExplicacion()
+                MedPsyExplainer().explicar(ModelInstaller.rutaModelo(applicationContext), datos.triaje, datos.datosClave) {
+                    cancelarMedPsy.get()
+                }
+            }.getOrElse { error ->
+                val datos = runCatching { controller.datosParaExplicacion() }.getOrNull()
+                if (datos != null) MedPsyExplainer.fallback(datos.triaje, "excepcion:${error.javaClass.simpleName}") else null
+            }
+            runOnUiThread {
+                if (cancelarMedPsy.get() || explicacion?.cancelada == true) uiState = uiState.copy(medPsy = uiState.medPsy.cancelar())
+                else if (explicacion != null) uiState = uiState.copy(medPsy = MedPsyUiState(
+                    estado = if (explicacion.fuente == "FALLBACK") MedPsyEstadoUi.FALLBACK else MedPsyEstadoUi.EXITO,
+                    texto = explicacion.explicacion, fuente = explicacion.fuente, salidaCruda = explicacion.salidaCruda
+                ))
+                else uiState = uiState.copy(medPsy = MedPsyUiState(estado = MedPsyEstadoUi.FALLBACK,
+                    texto = "No se pudo obtener el resultado actual. Completa o actualiza los datos y vuelve a intentarlo.", fuente = "FALLBACK"))
+            }
+        }
+    }
+
+    private fun cancelarExplicacionCompleta() {
+        cancelarMedPsy.set(true)
+        runCatching { NativeIA.cancelGeneration() }
+        uiState = uiState.copy(medPsy = uiState.medPsy.cancelar())
+    }
+
     private fun generarVolcadoDiagnostico() {
         uiState = uiState.copy(diagnosticoGenerando = true, diagnosticoTexto = null)
         executor.execute {
@@ -248,6 +303,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        cancelarMedPsy.set(true)
+        runCatching { NativeIA.cancelGeneration() }
+        medPsyExecutor.shutdownNow()
         executor.shutdown()
         super.onDestroy()
     }

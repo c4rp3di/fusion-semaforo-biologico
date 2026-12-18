@@ -20,7 +20,8 @@ class MedPsyExplainer {
         val salidaCruda: String? = null,
         val cargaMs: Long = 0,
         val inferenciaMs: Long = 0,
-        val diagnosticoNativo: String? = null
+        val diagnosticoNativo: String? = null,
+        val cancelada: Boolean = false
     )
 
     companion object {
@@ -112,11 +113,18 @@ class MedPsyExplainer {
             ValidadorSalida.validar(salidaCruda, nivelAlerta, datosClave)
     }
 
-    fun explicar(modelPath: String?, r: ResultadoTriaje, datosClave: Set<String> = emptySet()): Explicacion =
-        synchronized(NativeIA.engineSessionLock) { explicarEnSesion(modelPath, r, datosClave) }
+    fun explicar(modelPath: String?, r: ResultadoTriaje, datosClave: Set<String> = emptySet(), cancelRequested: () -> Boolean = { false }): Explicacion =
+        synchronized(NativeIA.engineSessionLock) { explicarEnSesion(modelPath, r, datosClave, cancelRequested) }
+
+    private fun explicacionCancelada(cargaMs: Long = 0, inferenciaMs: Long = 0) = Explicacion(
+        fuente = "CANCELLED", explicacion = "Explicación cancelada.", recomendaciones = emptyList(),
+        preguntasSugeridas = emptyList(), cargaMs = cargaMs, inferenciaMs = inferenciaMs, cancelada = true
+    )
 
     /** Toda la vida del motor queda dentro de una única sesión exclusiva. */
-    private fun explicarEnSesion(modelPath: String?, r: ResultadoTriaje, datosClave: Set<String>): Explicacion {
+    private fun explicarEnSesion(modelPath: String?, r: ResultadoTriaje, datosClave: Set<String>, cancelRequested: () -> Boolean): Explicacion {
+        runCatching { NativeIA.resetGenerationCancellation() }
+        if (cancelRequested()) return explicacionCancelada()
         val ruta = modelPath
         if (ruta == null || !File(ruta).exists()) return fallback(r, "modelo_ausente")
         var cargaMs = 0L
@@ -128,6 +136,7 @@ class MedPsyExplainer {
             val inicializado = NativeIA.initEngine(ruta)
             motorInicializado = inicializado
             cargaMs = (System.nanoTime() - inicioCarga) / 1_000_000L
+            if (cancelRequested()) return explicacionCancelada(cargaMs = cargaMs)
             if (!inicializado) {
                 snapshot = runCatching { NativeIA.diagnosticoNativo() }.getOrNull()
                 DiagnosticEventLog.record("ERROR", "medpsy", "engine_init_failed", "init_false", cargaMs)
@@ -139,10 +148,12 @@ class MedPsyExplainer {
                 snapshot = runCatching { NativeIA.diagnosticoNativo() }.getOrNull()
                 return fallback(r, "chat_template_error", cargaMs = cargaMs, diagnosticoNativo = snapshot)
             }
+            if (cancelRequested()) { runCatching { NativeIA.cancelGeneration() }; return explicacionCancelada(cargaMs = cargaMs) }
             val inicioInferencia = System.nanoTime()
             val salida = try { NativeIA.generate(prompt, N_PREDICT_EXPLICADOR) }
             finally { inferenciaMs = (System.nanoTime() - inicioInferencia) / 1_000_000L }
             snapshot = runCatching { NativeIA.diagnosticoNativo() }.getOrNull()
+            if (cancelRequested()) return explicacionCancelada(cargaMs, inferenciaMs)
             DiagnosticEventLog.record("INFO", "medpsy", "inference", "finished", inferenciaMs)
             if (salida.isNullOrBlank()) return fallback(r, "salida_vacia", salida, cargaMs, inferenciaMs, snapshot)
             val candidato = extraerRespuestaFinal(salida)

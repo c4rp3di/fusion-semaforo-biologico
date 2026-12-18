@@ -8,6 +8,7 @@
 #include <thread>
 #include <cstring>
 #include <mutex>
+#include <atomic>
 #include <chrono>
 #include <sstream>
 #include <algorithm>
@@ -26,6 +27,7 @@ static llama_model   * g_model = nullptr;
 static llama_context * g_ctx   = nullptr;
 static llama_sampler * g_smp   = nullptr;
 static std::mutex g_mutex;
+static std::atomic<bool> g_cancel_generation{false};
 static std::mutex g_diag_mutex;
 static bool g_llama_logger_installed = false;
 static int g_last_gpu_layers_offloaded = -1;
@@ -286,6 +288,16 @@ Java_com_tuu_semaforo_NativeIA_formatQwen3NoThinkingPrompt(
     return env->NewStringUTF(prompt.c_str());
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_tuu_semaforo_NativeIA_cancelGeneration(JNIEnv *, jobject) {
+    g_cancel_generation.store(true, std::memory_order_relaxed);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_tuu_semaforo_NativeIA_resetGenerationCancellation(JNIEnv *, jobject) {
+    g_cancel_generation.store(false, std::memory_order_relaxed);
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_tuu_semaforo_NativeIA_generate(JNIEnv * env, jobject, jstring prompt, jint max_tokens) {
     std::lock_guard<std::mutex> guard(g_mutex);
@@ -362,11 +374,12 @@ Java_com_tuu_semaforo_NativeIA_generate(JNIEnv * env, jobject, jstring prompt, j
     out.reserve(1024);
     g_last_context_tokens = n_ctx;
     g_last_error = "NONE";
-    bool ended_by_eog = false, decode_failed = false, piece_failed = false;
+    bool ended_by_eog = false, decode_failed = false, piece_failed = false, cancelled = false;
     char piece[256];
     llama_token tok = 0;
 
     for (int i = 0; i < max_tokens; ++i) {
+        if (g_cancel_generation.load(std::memory_order_relaxed)) { cancelled = true; g_last_error = "CANCELLED"; break; }
         const bool first = (i == 0);
         const auto decode_start = std::chrono::steady_clock::now();
         const int rc = first
@@ -408,7 +421,7 @@ Java_com_tuu_semaforo_NativeIA_generate(JNIEnv * env, jobject, jstring prompt, j
     const auto generation_end = std::chrono::steady_clock::now();
     g_last_generation_ms = std::chrono::duration<double, std::milli>(generation_end - generation_start).count();
     g_last_tokens_per_second = g_last_generation_ms > 0.0 ? (1000.0 * g_last_generated_tokens / g_last_generation_ms) : 0.0;
-    g_last_finish_reason = decode_failed ? "DECODE_ERROR" : (piece_failed ? "TOKEN_TO_PIECE_ERROR" : (ended_by_eog ? "EOG" : "MAX_TOKENS"));
+    g_last_finish_reason = cancelled ? "CANCELLED" : (decode_failed ? "DECODE_ERROR" : (piece_failed ? "TOKEN_TO_PIECE_ERROR" : (ended_by_eog ? "EOG" : "MAX_TOKENS")));
     LOGI("generate: fin reason=%s tokens=%d ms=%.1f tps=%.2f out_len=%zu",
          g_last_finish_reason.c_str(), g_last_generated_tokens, g_last_generation_ms,
          g_last_tokens_per_second, out.size());

@@ -29,6 +29,19 @@ class SemaforoController(context: Context) {
 
     fun acusarRojo(): Boolean = EpisodiosRojoRepository.acusar(app)
 
+    data class DatosParaExplicacion(val triaje: com.tuu.semaforo.triaje.ResultadoTriaje, val datosClave: Set<String>)
+
+    /** Snapshot determinista de solo lectura para explicar el resultado actual. */
+    fun datosParaExplicacion(): DatosParaExplicacion {
+        val now = System.currentTimeMillis()
+        val elapsed = SystemClock.elapsedRealtime()
+        val boot = try { Settings.Global.getInt(app.contentResolver, Settings.Global.BOOT_COUNT) } catch (_: Exception) { null }
+        val medidas = MedidasRepository.cargarMedidas(app, now, elapsed, boot)
+        val triaje = EvaluadorTriaje130().evaluar(medidas, now, elapsed, boot).triaje
+        val claves = medidas.values.mapNotNull { (it.valor as? Number)?.toString() }.toSet()
+        return DatosParaExplicacion(triaje, claves)
+    }
+
     fun estadoActual(): SemaforoUiState {
         val now = System.currentTimeMillis()
         val elapsed = SystemClock.elapsedRealtime()
