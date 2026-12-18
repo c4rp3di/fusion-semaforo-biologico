@@ -480,20 +480,20 @@ Informe aportado por el usuario desde la batería automática V1. Dispositivo Xi
 - Cierre de la línea de rendimiento: el siguiente trabajo se centra en auditoría end-to-end de la aplicación en el Xiaomi: onboarding → datos → evaluación determinista → resultado → historial. CI verde no sustituye esa prueba física; el estado del flujo debe clasificarse con evidencia como funcional, parcial, simulado o pendiente.
 
  
-## Matriz de cierre — estado vigente tras runs #148 y #149
+## Matriz de cierre — estado vigente tras runs #156–#161
 
 | Bloque | Estado actual | Evidencia / pendiente |
 |---|---|---|
 | MedPsy 6 vs 8 hilos | CERRADO | Benchmark V3 físico; Vulkan 8 adoptado. Commit `bd1b87e`, run #144 SUCCESS; guard de default en `bd80b35`, run #146 SUCCESS. Sin más tuning en esta fase. |
 | UX MedPsy (básica/completa/cancelar/diagnóstico) | CERRADO técnicamente | Commit `34a64c5`, run #147 SUCCESS; corrección de carrera en `7b884d4`, run #149 SUCCESS. Prueba real de latencia/cancelación aún en cola Xiaomi. |
 | Integración pantallas/controlador/repositorios | PARCIAL | Flujo principal conectado parcialmente. Acceso a Chat retirado de la navegación y callback vacío eliminado; Ajustes presenta una nota no interactiva y honesta. Gestión completa de privacidad/borrado sigue pendiente. Hace falta cerrar o retirar honestamente los puntos muertos y cubrir navegación/persistencia. |
-| Ciclo ROJO/reevaluación | PARCIAL | Campos/política #148, UX SG-014-bis #151 y reconstrucción de eventos #152: SUCCESS. Reducer probado (acuse vinculado, legacy, empate, 72 h). Pendiente: verificar reevaluación contra todas las reglas disparadoras originales. |
-| Estados UI obligatorios | PARCIAL | Mapeos y estados existentes; falta cubrir sistemáticamente vacío, parcial, desactualizado, timeout LLM y modo ampliado mediante pruebas UI/Robolectric. |
+| Ciclo ROJO/reevaluación | CERRADO TÉCNICAMENTE (#160/#161) | Commit `9f423f9`, run #160 SUCCESS en el segundo intento; test/comentario CURB65 `24baf23`, run #161 SUCCESS en el intento 4. Persiste el conjunto de disparadores originales, acumula reglas añadidas durante el episodio, exige acción explícita y reevaluación completa; legacy sin IDs no cierra por reevaluación. Prueba física en cola. |
+| Estados UI obligatorios | PARCIAL | Commit `11a2a70`, run #156 SUCCESS: prioridad de abstención por edad, separación de medidas caducadas/vigentes, perfil persistido en vacío y timeout MedPsy de 180 s. Faltan pruebas sistemáticas Compose/Robolectric y modo ampliado. |
 | Historial/tendencias/PDF | PARCIAL | Exportador PDF y pantallas presentes; falta prueba de generación y comprobar el recorrido/persistencia completo. |
-| OCR/BLE | PARCIAL / AUSENTE | OCR existe pero necesita extracción/test del parser y validación de persistencia. No hay implementación BLE de producto en `main`; hardware pendiente y protocolo sin definir. |
+| OCR/BLE | PARCIAL / AUSENTE | OCR parser extraído y probado: commit `8c0c3e2`, run #157 SUCCESS. Falta validar cámara/persistencia y hardware. BLE no tiene implementación de producto ni perfil GATT definido. |
 | Borrado total | PENDIENTE | No dar por implementado hasta borrar y probar base de datos, modelo, historial, preferencias y claves asociadas. |
-| Textos fijos/validador/chat | PARCIAL | Hay textos y validadores con tests; faltan cobertura exhaustiva y chat real. El chat actual está deshabilitado y no puede considerarse integrado. |
-| Parser MedPsy | PARCIAL | Casos cubiertos parcialmente; completar los casos límite solicitados y pruebas estrictas de JSON/salida. |
+| Textos fijos/validador/chat | PARCIAL | Parser estricto MedPsy cerrado técnicamente en run #159; textos fijos con tests. Chat deshabilitado; no se considera integrado. |
+| Parser MedPsy | CERRADO TÉCNICAMENTE | Commit `473a129` + corrección de tests `d8b1add`; run #159 SUCCESS. Gramática JSON estricta, campos/tipos, límites, decimales, fences/prosa, think, cifras, colores, dosis, idioma y literal VERDE. |
 | Documentación/matriz | CERRADO en este commit | README, PLAN y esta matriz sincronizados con el estado verificado, no con la arquitectura objetivo. |
 
 ### Cola exclusiva de validación en dispositivo (no ejecutar en esta fase)
@@ -579,3 +579,61 @@ Ningún bloque se marca CERRADO solo por existir una pantalla o compilar. Para l
 - Commit `946982a13a7c45d86ed8b90723b9e323d80baa99`, run #152 (ID `50363650836`): **SUCCESS**. APK debug compilada, suite unitaria completa y gates zero-network de fuente/APK superados; publicación completada.
 - La reconstrucción pura y los tests de asociación de acuse, desempate por ID, compatibilidad legacy y ventana de 72 h quedan cerrados técnicamente.
 - El bloque del ciclo ROJO permanece PARCIAL por el criterio de reevaluación: el estado actual no conserva el conjunto completo de reglas disparadoras del episodio ni demuestra que cada una se ha vuelto evaluable y no disparada. No se altera motor ni Safety Gate para ocultar esa limitación.
+
+
+## Estados UI — corrección de prioridad y timeout — CI #156
+
+- Commit `11a2a70982d015cda4f7bf5992b7cce1d3a02660`, run #156 (ID `50366748724`): **SUCCESS**.
+- Ajusta la prioridad de `ABSTENCION_MENOR`, la presentación separada de medidas vigentes/caducadas y la conservación del perfil en el estado vacío.
+- Timeout del explicador MedPsy fijado en 180 s; el texto fijo sigue disponible y la explicación completa se desactiva si no hay modelo.
+- La CI confirma compilación APK, suite unitaria y gates zero-network. No añade una suite Compose/Robolectric completa ni valida tiempos reales en el Xiaomi.
+- Estado del bloque UI: PARCIAL.
+
+## OCR — extracción del parser de vitales — CI #157
+
+- Commit `8c0c3e2e4738a5d1e23133be1464dc2fb5a7d010`, run #157 (ID `50367288374`): **SUCCESS**.
+- Extraído `OcrVitalParser.kt` como parser puro, sin cambiar las expresiones regulares existentes para tensión arterial y pulso.
+- Seis tests unitarios cubren presión+pulsación, espacios/unidades en mayúsculas, ausencia de valores como null, pulso aislado, primera coincidencia y rechazo de unidad no admitida.
+- `ImportadorOCRActivity` usa el parser y conserva el flujo de confirmación manual antes de persistir.
+- Cierre técnico limitado al parser; no demuestra OCR real por cámara ni hardware. Persistencia completa y prueba física siguen pendientes.
+
+## Parser estricto MedPsy — implementación y corrección de tests — runs #158/#159
+
+- Commit de implementación `473a1299bfa5a5d47f504e9632f6cbd1e41773b1`; run #158 (ID `50374450113`): **FAILURE**. La APK compiló; fallaron dos expectativas de tests: prosa externa tras el JSON (comportamiento admitido por el extractor) y un texto decimal que no alcanzaba el umbral de idioma.
+- Añade una comprobación de gramática JSON estricta con objeto raíz, consumo completo, límite de profundidad y rechazo de comas finales/sintaxis incompleta antes de usar `JSONObject`.
+- Exige `explicacion` y `recomendaciones` con tipos correctos; la lista de recomendaciones puede estar vacía y no superar cinco elementos. `preguntas_sugeridas` es opcional, pero si existe debe ser un array de cadenas.
+- Aplica prohibiciones y validaciones a explicación, recomendaciones y preguntas; conserva los decimales al comparar cifras; limita explicación a 500 caracteres/cuatro frases y exige el literal oficial de VERDE.
+- Dependencia `org.json:json:20250517` añadida solo a tests locales; el APK usa el `org.json` de Android. No añade red ni dependencias runtime.
+- Corrección de tests commit `d8b1add0d3722cc2c060cf79d65b2c93b86f1a17`; run #159 (ID `50375544472`): **SUCCESS**. APK debug, suite unitaria y gates zero-network completados.
+- Estado: CERRADO TÉCNICAMENTE por CI. No implica validación semántica clínica ni prueba física de la calidad del modelo.
+
+
+## Corrección de expectativas del parser MedPsy — CI #159
+
+- Commit `d8b1add0d3722cc2c060cf79d65b2c93b86f1a17`; run #159 (ID `50375544472`): **SUCCESS**.
+- El extractor acepta prosa/fences exteriores y analiza estrictamente el objeto JSON aislado; el test se ajustó para fijar ese comportamiento, manteniendo el rechazo de comas finales.
+- La frase de prueba decimal se amplió para superar el umbral de idioma, sin relajar la comparación exacta de cifras originales.
+- La compilación APK, suite unitaria y gates zero-network finalizaron SUCCESS.
+
+## Reevaluación explícita y trazabilidad de disparadores ROJOS — CI #160 pendiente
+
+- Commit `9f423f97a471923ca155bb3fef6789219e339d24`; run #160 (ID `50376644486`) pendiente.
+- Se persisten los IDs de todas las reglas Safety Gate disparadas o scores cuyo `nivelMin` produjo ROJO; los eventos de actualización acumulan el conjunto dentro del mismo `episodioId`.
+- Nueva política pura comprueba dependencias de cada regla original. No permite reevaluación completa con IDs legacy ausentes, identificadores desconocidos, entradas faltantes, reglas que siguen activas o un nuevo disparador ROJO.
+- NEWS2 y QSOFA requieren score resuelto. CURB65 solo permite cierre si el score acotado resuelve el mismo nivel en sus límites mínimo y máximo; si la urea UNKNOWN puede cambiar el nivel, no se considera reevaluable y queda el fallback tras acuse.
+- Se elimina el cierre por el mero refresco de pantalla. El cierre por reevaluación exige botón explícito «Reevaluar ahora» y acuse registrado; el fallback de 24 h sigue separado.
+- No se modifica SafetyGate, Scores, EvaluadorTriaje130 ni contrato 1.3.0; se reutilizan sus resultados/funciones.
+- Estado: CERRADO TÉCNICAMENTE por CI #160 SUCCESS en el segundo intento y #161 SUCCESS en el intento 4. Intentos #161 1–3 fallaron antes de tests por conexiones externas (Vulkan-Headers, checkout, tessdata). Prueba real de banner, acuse, actualización de reglas y cierre sigue en cola Xiaomi.
+
+
+## Ajuste de precisión del score CURB65 — CI #161 SUCCESS
+
+- Commit `24baf238cf116b5ad274b38f7d83aa5fdac2a5f4`; run #161 (ID `50377622657`): **SUCCESS en el intento 4**. Intento 1 falló al descargar Vulkan-Headers por TLS; intento 2 falló en checkout de GitHub; intento 3 falló al descargar tessdata OCR. El intento 4 completó APK debug, suite unitaria, gate zero-network y publicación.
+- Aclara la regla: CURB65 puede considerarse reevaluable si el score acotado tiene el mismo nivel en mínimo y máximo; si el UNKNOWN de urea permite que el nivel cambie, no se cierra por reevaluación.
+- El test usa el caso de límite que mantiene incertidumbre de nivel (CVPU + edad ≥65 con urea UNKNOWN).
+- No cambia umbrales, motor ni contrato 1.3.0.
+
+## Historial de CI del ciclo ROJO
+
+- Run #160, intento 1: FAILURE antes de compilar; descarga de `spa.traineddata` desde GitHub falló con `wget` exit code 4.
+- Run #160, intento 2: SUCCESS; APK debug, suite unitaria, gate zero-network y publicación completados.

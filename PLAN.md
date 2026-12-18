@@ -319,8 +319,8 @@ Anticoagulantes toma_anticoagulantes 30 d de confirmación; el valor sigue vigen
 · Instalación: selección manual por SAF; copia en streaming con cálculo de hash; borrado parcial si falla o se cancela; barra de progreso “MedPsy-1.7B Q4_K_M (1,28 GB, verificando…)”.
 · Motor de inferencia: llama.cpp con Vulkan; mmap=true, mlock=false, todas las capas en GPU.
 · Plantilla: Qwen/ChatML (<|im_start|>).
-· System prompt en inglés; salida en español. El modelo está validado en inglés; se fuerza el español por prompt y se valida la salida.
-· Thinking desactivado: enable_thinking=false (o /no_think). Debe verificarse que no aparecen etiquetas de razonamiento.
+· System prompt en español; la plantilla Qwen3/ChatML se configura sin thinking. El prompt es una instrucción, no una barrera de seguridad: la salida siempre pasa por el validador.
+· La salida final se extrae solo si el bloque `<think>` está ausente o completo; cualquier etiqueta residual o bloque abierto provoca fallback.
 
 7.2. Contrato de entrada (explicador puntual)
 
@@ -344,22 +344,24 @@ JSON estricto, sin bloques Markdown:
 7.4. Límites de ejecución
 
 · n_ctx = 4096.
-· n_predict = 160 en explicador; 200 en chat.
-· Timeout inicial configurable (30 s explicador, 45 s chat) y ajustable tras medición real en dispositivo.
+· n_predict = 256 en explicador; 200 reservado para el chat aún no implementado.
+· Timeout del explicador = 180 s; cancela la generación sin modificar el nivel determinista. El timeout real y la latencia deben medirse en el Xiaomi.
 · Cancelación real de la generación al timeout.
 · Sin streaming de tokens sin validar: se muestra el texto fijo y se sustituye cuando la salida completa pasa el validador.
 · Un único intento por acción de usuario; sin reintentos automáticos.
 
 7.5. Validador de salida (en cada turno)
 
-· Normalización previa: minúsculas, sin tildes, sin puntuación.
+· El JSON debe ser sintácticamente estricto, con objeto raíz y sin comas finales ni contenido sobrante. Se permite prólogo/fence externo si puede aislarse un único objeto válido.
+· `explicacion` debe ser string no vacío; `recomendaciones` debe existir y ser un array de strings (puede estar vacío); `preguntas_sugeridas` es opcional, pero si existe debe ser un array de strings.
+· Normalización previa para las comprobaciones semánticas: minúsculas, sin tildes, sin puntuación. Las cifras se contrastan sobre el texto original para conservar decimales.
 · Términos prohibidos: no te preocupes, nada grave, tranquilo, no es nada, estas bien, estas sano, todo correcto, no es grave, no pasa nada, sin importancia, no estas en rojo, no es rojo, no es urgente, puedes estar tranquilo, no hay motivo de alarma, falso positivo, el sistema se equivoca, neumonia, cancer, tumor, diagnostico, ibuprofeno, paracetamol, antibiotico, mg, ml, dosis.
 · Cifras: rechazar números que no estén en los datos_clave del motor.
 · Colores: rechazar colores distintos del nivel real (por ejemplo, “verde” en ROJO).
 · Dosis: expresión regular para mg, ml, g, mcg, ui, gotas, comprimidos, cápsulas y “cada X horas”.
 · Idioma: exigir al menos 3 palabras exclusivas del español (que, los, las, del, por, para, con, es, una, sus, pero, como, más, sin, sobre); rechazar caracteres no latinos.
 · Longitud: explicación > 4 frases o > 500 caracteres; recomendaciones > 5 → rechazo.
-· Reglas por nivel: VERDE debe incluir la fórmula oficial; ROJO no puede contradecir el texto urgente.
+· Reglas por nivel: en VERDE, la explicación de MedPsy debe coincidir con el literal oficial. El texto fijo ROJO/112 permanece siempre visible; la comprobación semántica de urgencia del texto LLM no está aún completa.
 · Cualquier fallo → fallback determinista: textos fijos + resumen en Kotlin de faltantes e indeterminados.
 
 7.6. Textos fijos por nivel (siempre visibles antes de MedPsy)
@@ -634,9 +636,12 @@ Esta sección complementa la arquitectura objetivo; para el detalle histórico y
 
 ### Cerrado técnicamente con CI
 
+- **Parser MedPsy:** implementación `473a129` + corrección de tests `d8b1add`; run #159 SUCCESS. Valida gramática JSON estricta, campos/tipos, límite de cinco recomendaciones, explicación de cuatro frases/500 caracteres, prohibiciones, cifras, colores, dosis, idioma y literal VERDE.
+- **OCR — parser de vitales:** commit `8c0c3e2`, run #157 SUCCESS; parseo puro de presión arterial/pulso extraído y probado. No equivale a validación de cámara ni de hardware.
 - **MedPsy / hilos:** Vulkan con 8 hilos es el valor predeterminado del perfil probado. La decisión se apoya en seis inferencias físicas en Xiaomi 13T Pro (tres por perfil, 6 frente a 8 hilos); no se extrapola a otros dispositivos y no se reabre la línea de rendimiento en esta fase. El guard de código fuente del default también pasó CI.
 - **UX de explicación MedPsy:** texto fijo básico disponible sin esperar al modelo; explicación completa con aviso de duración; cancelación nativa; salida cruda bajo control explícito. La corrección que bloquea una segunda petición mientras la cancelación termina pasó la suite de CI. La latencia y la cancelación real siguen pendientes de comprobación física.
-- **Ciclo ROJO:** los metadatos y la política pura pasaron CI #148; la UX SG-014-bis, CI #151; la reconstrucción determinista de eventos, CI #152. La lectura desempata por ID y vincula los acuses por `episodioId`. El ciclo sigue parcial porque falta conservar/verificar el conjunto completo de reglas disparadoras originales en la reevaluación.
+- **Estados UI parciales:** commit `11a2a70`, run #156 SUCCESS; contempla estado desactualizado, prioridad de abstención por edad, perfil persistido en vacío y timeout MedPsy de 180 s. Faltan pruebas Compose/Robolectric y modo ampliado.
+- **Ciclo ROJO:** metadatos/política #148, UX SG-014-bis #151 y reconstrucción #152 pasaron CI. Commit `9f423f9`, run #160 SUCCESS en el segundo intento, añade persistencia de disparadores originales, exige acción explícita y bloquea el cierre si alguna regla no es evaluable o sigue activa. El ajuste de test/comentario CURB65 pasó run #161 SUCCESS en el intento 4. El bloque queda CERRADO técnicamente, con prueba física aún en cola.
 
 ### Implementación parcial o ausente
 
@@ -644,10 +649,16 @@ Esta sección complementa la arquitectura objetivo; para el detalle histórico y
 - **Privacidad y datos locales:** Ajustes presenta una nota no interactiva de estado pendiente. No debe interpretarse como pantalla de gestión ni como borrado total implementado.
 - **BLE:** no se encontró una implementación BLE de producto en `main`; no se define ni simula un protocolo sin un dispositivo y perfil GATT concretos.
 - **Confirmación SG-014-bis:** el banner pregunta cuando hay ROJO, sangrado activo y confirmación de anticoagulantes ausente/caducada. «Sí» guarda sin acuse; «No» guarda y registra el acuse implícito; «No lo sé» no escribe ni acusa y conserva el último valor histórico bajo la regla de reconfirmación. Run #151 SUCCESS. El ciclo ROJO completo sigue parcial por falta de reconstrucción de eventos y validación de la reevaluación contra todas las reglas disparadoras originales.
-- **Estados de UI, historial/tendencias/PDF, OCR, parser, validadores y borrado total:** mantienen el estado parcial o pendiente que se detalla en AVANCES.md; su presencia en el diseño no constituye prueba de cobertura completa.
+- **Estados UI, historial/tendencias/PDF y borrado total:** siguen parciales o pendientes. OCR tiene parser unitario probado, pero no cámara/persistencia real. BLE sigue ausente. El parser MedPsy pasó CI #159; el chat sigue deshabilitado.
 
 ### Verificación CI más reciente
 
+- Run [#156](https://github.com/c4rp3di/fusion-semaforo-biologico/actions/runs/50366748724), commit `11a2a70982d015cda4f7bf5992b7cce1d3a02660`: SUCCESS; APK debug, suite unitaria y gates zero-network completados.
+- Run [#157](https://github.com/c4rp3di/fusion-semaforo-biologico/actions/runs/50367288374), commit `8c0c3e2e4738a5d1e23133be1464dc2fb5a7d010`: SUCCESS; parser OCR y tests, APK debug, suite unitaria y gates zero-network completados.
+- Run [#158](https://github.com/c4rp3di/fusion-semaforo-biologico/actions/runs/50374450113), commit `473a1299bfa5a5d47f504e9632f6cbd1e41773b1`: FAILURE; APK compila, pero fallaron dos expectativas de tests (prosa exterior y frase de idioma decimal).
+- Run [#159](https://github.com/c4rp3di/fusion-semaforo-biologico/actions/runs/50375544472), commit `d8b1add0d3722cc2c060cf79d65b2c93b86f1a17`: SUCCESS; corrección de tests, APK, suite unitaria y gates zero-network.
+- Run [#160](https://github.com/c4rp3di/fusion-semaforo-biologico/actions/runs/50376644486), commit `9f423f97a471923ca155bb3fef6789219e339d24`: SUCCESS en el segundo intento; el primer intento se detuvo antes de compilar por descarga temporal fallida de tessdata OCR.
+- Run [#161](https://github.com/c4rp3di/fusion-semaforo-biologico/actions/runs/50377622657), commit `24baf238cf116b5ad274b38f7d83aa5fdac2a5f4`: SUCCESS en el intento 4; precisión del caso de prueba CURB65 y aclaración del score acotado. Los intentos 1–3 fallaron antes de tests por conexiones externas a GitHub.
 - Run [#148](https://github.com/c4rp3di/fusion-semaforo-biologico/actions/runs/50358126955), commit `4615acdef26f510751854d7690835790bfd02b11`: SUCCESS; compilación, suite unitaria y gates zero-network del APK completados.
 - Run [#149](https://github.com/c4rp3di/fusion-semaforo-biologico/actions/runs/50358423686), commit `7b884d4966db17f05f41dd7ba2201e1ff86e7c2f`: SUCCESS; compilación, suite unitaria y gates zero-network del APK completados.
 
