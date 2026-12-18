@@ -85,7 +85,7 @@ class AjustesActivity : Activity() {
 
         val nota = TextView(this).apply {
             textSize = 12f
-            text = "Batería automática MedPsy: 5 configuraciones, mismo caso y mismo prompt. Puede tardar varios minutos; mantén el teléfono despierto y evita usarlo durante la prueba."
+            text = "Batería automática MedPsy: 6 inferencias Vulkan (3 con 4 hilos y 3 con 6), mismo caso y mismo prompt. Puede tardar varios minutos; mantén el teléfono despierto y evita usarlo durante la prueba."
         }
         cont.addView(nota)
 
@@ -232,7 +232,7 @@ class AjustesActivity : Activity() {
             val informe = StringBuilder()
             val resultadosVelocidad = mutableListOf<Triple<String, Int, Double>>()
             val power = getSystemService(POWER_SERVICE) as PowerManager
-            val caso = casoEjemplo(false) // mismo ResultadoTriaje para las cinco inferencias
+            val caso = casoEjemplo(false) // mismo ResultadoTriaje para las seis inferencias
             informe.append("SEMAFORO_BIOLOGICO_MEDPSY_BENCHMARK_V2_REPETICIONES\n")
             informe.append("fecha_epoch_ms=").append(System.currentTimeMillis()).append('\n')
             informe.append("modelo=").append(MedPsyExplainer.MODELO).append('\n')
@@ -272,7 +272,7 @@ class AjustesActivity : Activity() {
                     informe.append("thermal_status_inicio=").append(thermal).append('\n')
 
                     try {
-                        NativeIA.configureBenchmark(perfil.gpuLayers, perfil.threads, 2048, perfil.disableF16)
+                        NativeIA.configureBenchmark(perfil.gpuLayers, perfil.threads, 2048, false)
                         val e = MedPsyExplainer().explicar(ModelInstaller.rutaModelo(this), caso, emptySet())
                         val wallMs = SystemClock.elapsedRealtime() - inicioPerfil
                         val snapshot = NativeIA.diagnosticoNativo()
