@@ -72,9 +72,9 @@ object BuzonCentral {
         val d = abrir(context.applicationContext)
         val maximo = limite.coerceIn(1, 5000)
         val sql = if (modulo == null) {
-            "SELECT id, fecha, modulo, json FROM Eventos WHERE fecha >= ? ORDER BY fecha DESC LIMIT ?"
+            "SELECT id, fecha, modulo, json FROM Eventos WHERE fecha >= ? ORDER BY fecha DESC, id DESC LIMIT ?"
         } else {
-            "SELECT id, fecha, modulo, json FROM Eventos WHERE fecha >= ? AND modulo = ? ORDER BY fecha DESC LIMIT ?"
+            "SELECT id, fecha, modulo, json FROM Eventos WHERE fecha >= ? AND modulo = ? ORDER BY fecha DESC, id DESC LIMIT ?"
         }
         val args = if (modulo == null) {
             arrayOf(desdeMs.toString(), maximo.toString())

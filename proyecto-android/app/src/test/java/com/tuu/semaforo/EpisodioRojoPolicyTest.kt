@@ -36,6 +36,100 @@ class EpisodioRojoPolicyTest {
         assertEquals("IMPLICITO_RESPUESTA_ANTICOAGULANTES", EpisodioRojoPolicy.tipoAcuseValido("IMPLICITO_RESPUESTA_ANTICOAGULANTES"))
         assertNull(EpisodioRojoPolicy.tipoAcuseValido("OTRO"))
     }
+    @Test fun reconstruye_episodio_abierto_y_su_acuse_asociado() {
+        val eventos = listOf(
+            EpisodioRojoPolicy.EventoPersistido(
+                id = 1, fechaMs = 100, estado = "abierto", episodioId = "E1", timestampMs = 90
+            ),
+            EpisodioRojoPolicy.EventoPersistido(
+                id = 2, fechaMs = 110, tipo = "acuse", episodioId = "E1", timestampMs = 105,
+                tipoAcuse = "IMPLICITO_RESPUESTA_ANTICOAGULANTES"
+            )
+        )
+        val estado = EpisodioRojoPolicy.reconstruirEstado(eventos, 120)
+        assertTrue(estado.abierto)
+        assertEquals("E1", estado.episodioId)
+        assertEquals(90L, estado.abiertoDesdeMs)
+        assertEquals(105L, estado.acuseMs)
+        assertEquals("IMPLICITO_RESPUESTA_ANTICOAGULANTES", estado.tipoAcuse)
+    }
+
+    @Test fun un_acuse_de_otro_episodio_no_se_asocia() {
+        val eventos = listOf(
+            EpisodioRojoPolicy.EventoPersistido(
+                id = 1, fechaMs = 100, estado = "abierto", episodioId = "E2", timestampMs = 90
+            ),
+            EpisodioRojoPolicy.EventoPersistido(
+                id = 2, fechaMs = 110, tipo = "acuse", episodioId = "E1", timestampMs = 105
+            )
+        )
+        val estado = EpisodioRojoPolicy.reconstruirEstado(eventos, 120)
+        assertTrue(estado.abierto)
+        assertNull(estado.acuseMs)
+        assertNull(estado.tipoAcuse)
+    }
+
+    @Test fun desempata_eventos_con_la_misma_fecha_por_id_descendente() {
+        val eventos = listOf(
+            EpisodioRojoPolicy.EventoPersistido(
+                id = 10, fechaMs = 200, estado = "abierto", episodioId = "E1", timestampMs = 190
+            ),
+            EpisodioRojoPolicy.EventoPersistido(
+                id = 11, fechaMs = 200, estado = "cerrado", episodioId = "E1",
+                timestampMs = 200, cierreMs = 200, cerradoPor = "REEVALUACION"
+            )
+        )
+        val estado = EpisodioRojoPolicy.reconstruirEstado(eventos, 210)
+        assertFalse(estado.abierto)
+        assertEquals(200L, estado.cierreMs)
+        assertEquals("REEVALUACION", estado.cerradoPor)
+    }
+
+    @Test fun reconstruye_cierre_legacy_y_ventana_rojo_reciente() {
+        val eventos = listOf(
+            EpisodioRojoPolicy.EventoPersistido(
+                id = 1, fechaMs = 1_000, estado = "abierto", episodioId = "E1", timestampMs = 900
+            ),
+            EpisodioRojoPolicy.EventoPersistido(
+                id = 2, fechaMs = 2_000, tipo = "acuse", episodioId = "E1",
+                timestampMs = 1_500, tipoAcuse = "LECTURA"
+            ),
+            EpisodioRojoPolicy.EventoPersistido(
+                id = 3, fechaMs = 3_000, estado = "cerrado", episodioId = "E1",
+                timestampMs = 3_000, abiertoDesdeMs = 900, motivoCierre = "FALLBACK_24H_TRAS_ACUSE"
+            )
+        )
+        val estado = EpisodioRojoPolicy.reconstruirEstado(eventos, 3_001)
+        assertFalse(estado.abierto)
+        assertEquals(900L, estado.abiertoDesdeMs)
+        assertEquals(1_500L, estado.acuseMs)
+        assertEquals(3_000L, estado.cierreMs)
+        assertEquals("LECTURA", estado.tipoAcuse)
+        assertEquals("FALLBACK_24H", estado.cerradoPor)
+        assertEquals(3_000L + EpisodioRojoPolicy.VENTANA_ROJO_RECIENTE_MS, estado.recienteHastaMs)
+    }
+
+    @Test fun cierre_expirado_no_muestra_chip_rojo_reciente() {
+        val cierre = 10_000L
+        val eventos = listOf(
+            EpisodioRojoPolicy.EventoPersistido(
+                id = 1, fechaMs = cierre, estado = "cerrado", episodioId = "E1",
+                cierreMs = cierre, cerradoPor = "REEVALUACION"
+            )
+        )
+        val estado = EpisodioRojoPolicy.reconstruirEstado(
+            eventos, cierre + EpisodioRojoPolicy.VENTANA_ROJO_RECIENTE_MS
+        )
+        assertNull(estado.recienteHastaMs)
+    }
+
+    @Test fun reconstruccion_vacia_devuelve_estado_cerrado_sin_episodio() {
+        val estado = EpisodioRojoPolicy.reconstruirEstado(emptyList(), 1L)
+        assertFalse(estado.abierto)
+        assertNull(estado.episodioId)
+        assertNull(estado.cierreMs)
+    }
+
     @Test fun pregunta_anticoagulantes_solo_para_el_disparo_rojo_sg014_bis() {
         assertTrue(EpisodioRojoPolicy.debePreguntarAnticoagulantes("ROJO", true, true))
         assertFalse(EpisodioRojoPolicy.debePreguntarAnticoagulantes("AMARILLO", true, true))

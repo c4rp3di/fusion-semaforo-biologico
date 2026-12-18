@@ -20,50 +20,45 @@ object EpisodiosRojoRepository {
         val cerradoPor: String? = null
     )
 
+    private fun texto(json: JSONObject, campo: String): String? =
+        if (!json.has(campo) || json.isNull(campo)) null
+        else json.optString(campo).takeIf { it.isNotBlank() && it != "null" }
+
+    private fun numero(json: JSONObject, campo: String): Long? =
+        if (!json.has(campo) || json.isNull(campo)) null else json.optLong(campo)
+
     fun estado(context: Context, nowMs: Long = System.currentTimeMillis()): Estado {
         val eventos = BuzonCentral.listarEventos(context, modulo = MODULO, limite = 5000)
-        val ultimo = eventos.firstOrNull { evento ->
-            runCatching { JSONObject(evento.json).optString("estado") in setOf("abierto", "cerrado") }
-                .getOrDefault(false)
-        } ?: return Estado()
-        return try {
-            val json = JSONObject(ultimo.json)
-            val id = json.optString("episodioId").takeIf { it.isNotBlank() }
-            val acuseEvento = if (id == null) null else eventos.asSequence()
-                .mapNotNull { runCatching { JSONObject(it.json) }.getOrNull() }
-                .firstOrNull { it.optString("tipo") == "acuse" && it.optString("episodioId") == id }
-            val acuseMs = acuseEvento?.optLong("timestampMs")
-            val tipoAcuse = acuseEvento?.optString("tipoAcuse")?.takeIf { it.isNotBlank() } ?: acuseEvento?.let { "LECTURA" }
-            when (json.optString("estado")) {
-                "abierto" -> Estado(
-                    abierto = true,
-                    episodioId = id,
-                    abiertoDesdeMs = json.optLong("timestampMs"),
-                    acuseMs = acuseMs,
-                    tipoAcuse = tipoAcuse
+        val persistidos = eventos.mapNotNull { evento ->
+            runCatching {
+                val json = JSONObject(evento.json)
+                EpisodioRojoPolicy.EventoPersistido(
+                    id = evento.id,
+                    fechaMs = evento.fechaMs,
+                    estado = texto(json, "estado"),
+                    tipo = texto(json, "tipo"),
+                    episodioId = texto(json, "episodioId"),
+                    timestampMs = numero(json, "timestampMs"),
+                    abiertoDesdeMs = numero(json, "abiertoDesdeMs"),
+                    acuseMs = numero(json, "acuseMs"),
+                    cierreMs = numero(json, "cierreMs"),
+                    tipoAcuse = texto(json, "tipoAcuse"),
+                    cerradoPor = texto(json, "cerradoPor"),
+                    motivoCierre = texto(json, "motivoCierre")
                 )
-                "cerrado" -> {
-                    val cierre = json.optLong("cierreMs", json.optLong("timestampMs"))
-                    val cerradoPor = json.optString("cerradoPor").takeIf { it.isNotBlank() }
-                        ?: when (json.optString("motivoCierre")) {
-                            "REEVALUACION_NO_ROJA" -> "REEVALUACION"
-                            "FALLBACK_24H_TRAS_ACUSE" -> "FALLBACK_24H"
-                            else -> null
-                        }
-                    Estado(
-                        abierto = false,
-                        episodioId = id,
-                        abiertoDesdeMs = json.optLong("abiertoDesdeMs").takeIf { it > 0L },
-                        acuseMs = acuseMs,
-                        cierreMs = cierre,
-                        recienteHastaMs = (cierre + VENTANA_RECIENTE_MS).takeIf { it > nowMs },
-                        tipoAcuse = tipoAcuse,
-                        cerradoPor = cerradoPor
-                    )
-                }
-                else -> Estado()
-            }
-        } catch (_: Exception) { Estado() }
+            }.getOrNull()
+        }
+        val reconstruido = EpisodioRojoPolicy.reconstruirEstado(persistidos, nowMs)
+        return Estado(
+            abierto = reconstruido.abierto,
+            episodioId = reconstruido.episodioId,
+            abiertoDesdeMs = reconstruido.abiertoDesdeMs,
+            acuseMs = reconstruido.acuseMs,
+            cierreMs = reconstruido.cierreMs,
+            recienteHastaMs = reconstruido.recienteHastaMs,
+            tipoAcuse = reconstruido.tipoAcuse,
+            cerradoPor = reconstruido.cerradoPor
+        )
     }
 
     fun acusar(context: Context, nowMs: Long = System.currentTimeMillis(), tipoAcuse: String = "LECTURA"): Boolean {

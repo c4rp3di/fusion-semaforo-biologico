@@ -487,7 +487,7 @@ Informe aportado por el usuario desde la batería automática V1. Dispositivo Xi
 | MedPsy 6 vs 8 hilos | CERRADO | Benchmark V3 físico; Vulkan 8 adoptado. Commit `bd1b87e`, run #144 SUCCESS; guard de default en `bd80b35`, run #146 SUCCESS. Sin más tuning en esta fase. |
 | UX MedPsy (básica/completa/cancelar/diagnóstico) | CERRADO técnicamente | Commit `34a64c5`, run #147 SUCCESS; corrección de carrera en `7b884d4`, run #149 SUCCESS. Prueba real de latencia/cancelación aún en cola Xiaomi. |
 | Integración pantallas/controlador/repositorios | PARCIAL | Flujo principal conectado parcialmente. Acceso a Chat retirado de la navegación y callback vacío eliminado; Ajustes presenta una nota no interactiva y honesta. Gestión completa de privacidad/borrado sigue pendiente. Hace falta cerrar o retirar honestamente los puntos muertos y cubrir navegación/persistencia. |
-| Ciclo ROJO/reevaluación | PARCIAL | Campos/política: commit `4615acd`, run #148 SUCCESS. UX SG-014-bis: commit `fc56173`, run #151 SUCCESS. Pendientes: tests de reconstrucción de eventos y validar que la reevaluación cubre todas las reglas disparadoras originales. |
+| Ciclo ROJO/reevaluación | PARCIAL | Campos/política: commit `4615acd`, #148 SUCCESS. UX SG-014-bis: commit `fc56173`, #151 SUCCESS. Reconstructor puro + tests de acuse asociado, legacy, expiración y desempate en CI. Sigue pendiente validar la reevaluación contra todas las reglas disparadoras originales. |
 | Estados UI obligatorios | PARCIAL | Mapeos y estados existentes; falta cubrir sistemáticamente vacío, parcial, desactualizado, timeout LLM y modo ampliado mediante pruebas UI/Robolectric. |
 | Historial/tendencias/PDF | PARCIAL | Exportador PDF y pantallas presentes; falta prueba de generación y comprobar el recorrido/persistencia completo. |
 | OCR/BLE | PARCIAL / AUSENTE | OCR existe pero necesita extracción/test del parser y validación de persistencia. No hay implementación BLE de producto en `main`; hardware pendiente y protocolo sin definir. |
@@ -563,3 +563,12 @@ Ningún bloque se marca CERRADO solo por existir una pantalla o compilar. Para l
 - La UX muestra la pregunta solo para ROJO + sangrado activo + confirmación de anticoagulantes ausente/caducada. «Sí» guarda sin acuse; «No» guarda y registra acuse implícito; «No lo sé» no escribe ni acusa. El 112 permanece visible.
 - Se sincroniza README y PLAN con el comportamiento real, y se corrige la semántica documentada de «No lo sé» para no afirmar que se borra un valor histórico persistente.
 - El ciclo ROJO se mantiene PARCIAL: faltan tests puros de reconstrucción de eventos y demostrar la condición de cierre basada en todas las reglas disparadoras originales evaluables y no disparadas. No se toca Safety Gate ni el motor en esta actualización.
+
+
+## Reconstrucción determinista de episodios ROJOS — en CI
+
+- La consulta de eventos usa `ORDER BY fecha DESC, id DESC` para resolver empates de inserción de forma estable.
+- Se extrae un reductor puro que ordena por fecha/id, selecciona el último evento de estado y asocia un acuse solo al mismo `episodioId`.
+- El reductor conserva compatibilidad con cierres legacy (`timestampMs` y `motivoCierre`), recupera `acuseMs` y `tipoAcuse` del evento de acuse o del evento de cierre y calcula la ventana ROJO reciente de 72 h.
+- Tests añadidos para episodio abierto, acuse implícito vinculado, acuse de otro episodio, empate de ID, cierre legacy, expiración del chip y lista vacía.
+- No se cambia el motor ni Safety Gate. Sigue abierta la demostración de que una reevaluación válida comprueba todas las reglas disparadoras del episodio original antes del cierre.
