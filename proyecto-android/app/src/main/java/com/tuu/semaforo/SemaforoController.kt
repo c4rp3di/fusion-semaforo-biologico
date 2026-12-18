@@ -89,6 +89,7 @@ class SemaforoController(context: Context) {
         val nivel = NivelUiPolicy.resolver(
             nivelMotor = nivelMotor,
             onboardingCompleto = perfil?.onboardingCompleto == true,
+            hayMedidasVigentes = medidas.isNotEmpty(),
             hayMedidasClinicasVigentes = hayMedidasClinicasVigentes,
             hayMedidasClinicasCaducadas = hayMedidasClinicasCaducadas,
             episodioRojoAbierto = episodio.abierto
