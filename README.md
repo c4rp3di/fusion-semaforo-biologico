@@ -1,2 +1,52 @@
-# fusion-semaforo-biologico
-APK de «Semáforo Biológico» compilado con Fusion
+# Semáforo Biológico
+
+Aplicación Android **local-first** que combina entradas manuales y módulos locales de percepción con un motor determinista de triaje. El motor decide el nivel; el modelo local MedPsy solo puede explicar el resultado y nunca modificarlo.
+
+> **Advertencia:** no es un dispositivo médico ni ofrece diagnóstico o tratamiento. Los umbrales, reglas, correlaciones y textos requieren revisión clínica profesional antes de cualquier uso en producción.
+
+## Principios
+
+- Procesamiento local y diseño zero-network: no se pretende depender de cuentas, nube ni telemetría.
+- La ausencia o caducidad de datos se representa como incertidumbre; no se convierte en normalidad.
+- Las reglas deterministas y el Safety Gate son independientes de la generación de lenguaje.
+- MedPsy es opcional: el texto fijo de seguridad debe estar disponible aunque no exista modelo o la inferencia falle.
+- El modelo GGUF se incorpora manualmente por el usuario; no se distribuye dentro del APK ni se descarga automáticamente.
+
+## Estado actual verificado
+
+**Último commit de código verificado:** `7b884d4966db17f05f41dd7ba2201e1ff86e7c2f`.
+
+- Perfil MedPsy predeterminado: Vulkan, 8 hilos. Se eligió tras una batería física V3 en Xiaomi 13T Pro (n=3 por perfil, 6 frente a 8 hilos); el resultado no debe extrapolarse a otros dispositivos. La línea de benchmark queda cerrada en esta fase.
+- UX MedPsy implementada y pasada por CI: texto fijo básico, explicación completa con aviso de duración, cancelación nativa y salida cruda opcional. La corrección de la carrera de cancelación también pasó CI.
+- Ciclo ROJO: campos de acuse/cierre persistidos y política pura de cierre con tests; la integración UX, en particular SG-014-bis, sigue incompleta.
+- El workflow CI compila la APK, ejecuta la suite unitaria y verifica los gates zero-network de fuente y APK.
+
+Runs recientes verificados:
+- [#148 — política/campos de episodio ROJO](https://github.com/c4rp3di/fusion-semaforo-biologico/actions/runs/50358126955): SUCCESS.
+- [#149 — carrera de cancelación MedPsy](https://github.com/c4rp3di/fusion-semaforo-biologico/actions/runs/50358423686): SUCCESS.
+
+## Limitaciones conocidas
+
+No presentar como terminadas funciones que siguen siendo parciales o están ausentes:
+
+- El chat está deshabilitado; el callback de envío auditado no realiza ninguna acción.
+- La acción «Privacidad y datos locales» auditada solo muestra un aviso; no es una pantalla de administración ni prueba un borrado total.
+- No se encontró una implementación BLE de producto en `main`. No se inventará un protocolo sin modelo de dispositivo y perfil GATT definidos.
+- La UX de confirmación de anticoagulantes de SG-014-bis, varios estados UI, el historial/PDF, parte de OCR/validadores y el borrado total requieren trabajo adicional.
+- La CI no demuestra funcionamiento real de cámara, micrófono, BLE, rendimiento, latencia o cancelación en el teléfono.
+
+## Validación pendiente en dispositivo
+
+- Recorrido completo en Xiaomi: onboarding → datos → evaluación determinista → resultado → historial.
+- ROJO real: banner 112, episodio, acuse y cierre por reevaluación.
+- OCR/BLE con hardware real y perfil BLE definido.
+- Permisos reales de cámara/micrófono y borrado efectivo.
+- Calidad de la salida cruda MedPsy, latencia y cancelación reales.
+
+## Documentación del proyecto
+
+- [PLAN.md](PLAN.md): arquitectura objetivo, contratos y decisiones de diseño.
+- [AVANCES.md](AVANCES.md): historial de commits/runs, tests, estado por bloques y cola de pruebas.
+- [Workflow CI](.github/workflows/bunker-ci.yml).
+
+Un estado «CERRADO» en AVANCES.md significa cierre técnico según los tests y CI indicados; no sustituye pruebas físicas ni validación clínica.

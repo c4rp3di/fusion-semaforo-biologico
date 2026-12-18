@@ -1,10 +1,12 @@
-markdown
 # Semáforo Biológico
 ## Documento de arquitectura y decisiones de diseño
 
 **Naturaleza:** aplicación Android de análisis y monitorización pasiva de salud acústica y visual, con motor clínico determinista y capa de explicación mediante modelo local.
 **Filosofía:** local-first, cero red, la incertidumbre es información, el motor decide y la IA explica.
 **Advertencia legal:** no es un dispositivo médico. Herramienta de apoyo al cribado. Los umbrales y textos requieren revisión clínica profesional antes de uso en producción.
+
+> **Estado del documento:** este PLAN define la arquitectura objetivo y las decisiones de diseño; no certifica que todos los módulos descritos estén implementados. El estado verificable del código, los tests y los bloqueos se mantiene en [AVANCES.md](AVANCES.md). Una pantalla descrita aquí puede seguir pendiente, deshabilitada o parcialmente conectada. Los cierres técnicos requieren código, tests y CI verde; las validaciones reales en dispositivo se registran aparte.
+
 
 ---
 
@@ -622,3 +624,31 @@ Líneas de crisis configurables por país:
 · validoHasta: instante en que caduca el nivel evaluado, derivado del mínimo TTL de las variables usadas.
 · ROJO_RECIENTE: ROJO cerrado tras acuse y reevaluación o fallback, visible 72 h.
 · Fallback determinista: explicación generada en Kotlin cuando el modelo local falla el validador.
+
+
+---
+
+## 14. Estado de implementación — 18-12-2026
+
+Esta sección complementa la arquitectura objetivo; para el detalle histórico y la matriz mantenida por cambios, consultar [AVANCES.md](AVANCES.md).
+
+### Cerrado técnicamente con CI
+
+- **MedPsy / hilos:** Vulkan con 8 hilos es el valor predeterminado del perfil probado. La decisión se apoya en seis inferencias físicas en Xiaomi 13T Pro (tres por perfil, 6 frente a 8 hilos); no se extrapola a otros dispositivos y no se reabre la línea de rendimiento en esta fase. El guard de código fuente del default también pasó CI.
+- **UX de explicación MedPsy:** texto fijo básico disponible sin esperar al modelo; explicación completa con aviso de duración; cancelación nativa; salida cruda bajo control explícito. La corrección que bloquea una segunda petición mientras la cancelación termina pasó la suite de CI. La latencia y la cancelación real siguen pendientes de comprobación física.
+- **Política de ciclo ROJO:** se persisten los metadatos de acuse/cierre y existe una política pura con prioridad de reevaluación válida frente al fallback cuando coinciden. Las pruebas unitarias de esta política pasaron CI. Esto no significa que toda la UX del episodio esté cerrada.
+
+### Implementación parcial o ausente
+
+- **Chat:** permanece deshabilitado; el callback de envío observado está vacío. El diseño de chat de este PLAN es objetivo, no una funcionalidad disponible.
+- **Privacidad y datos locales:** la acción visible auditada solo muestra un aviso; no debe interpretarse como pantalla de gestión ni como borrado total implementado.
+- **BLE:** no se encontró una implementación BLE de producto en `main`; no se define ni simula un protocolo sin un dispositivo y perfil GATT concretos.
+- **Confirmación SG-014-bis:** la lógica clínica existente no se modificó, pero falta completar la UX específica para confirmar anticoagulantes dentro del banner ROJO.
+- **Estados de UI, historial/tendencias/PDF, OCR, parser, validadores y borrado total:** mantienen el estado parcial o pendiente que se detalla en AVANCES.md; su presencia en el diseño no constituye prueba de cobertura completa.
+
+### Verificación CI más reciente
+
+- Run [#148](https://github.com/c4rp3di/fusion-semaforo-biologico/actions/runs/50358126955), commit `4615acdef26f510751854d7690835790bfd02b11`: SUCCESS; compilación, suite unitaria y gates zero-network del APK completados.
+- Run [#149](https://github.com/c4rp3di/fusion-semaforo-biologico/actions/runs/50358423686), commit `7b884d4966db17f05f41dd7ba2201e1ff86e7c2f`: SUCCESS; compilación, suite unitaria y gates zero-network del APK completados.
+
+CI no sustituye la cola de validación física en el Xiaomi ni una revisión clínica profesional.

@@ -480,33 +480,34 @@ Informe aportado por el usuario desde la batería automática V1. Dispositivo Xi
 - Cierre de la línea de rendimiento: el siguiente trabajo se centra en auditoría end-to-end de la aplicación en el Xiaomi: onboarding → datos → evaluación determinista → resultado → historial. CI verde no sustituye esa prueba física; el estado del flujo debe clasificarse con evidencia como funcional, parcial, simulado o pendiente.
 
  
-## Matriz de cierre solicitada — estado de trabajo sin dispositivo
+## Matriz de cierre — estado vigente tras runs #148 y #149
 
-| Bloque | Estado actual | Criterio pendiente |
+| Bloque | Estado actual | Evidencia / pendiente |
 |---|---|---|
-| MedPsy 6 vs 8 | CERRADO por benchmark físico aportado; 8 hilos adoptado en código | CI del cambio y prueba de carga normal en Xiaomi quedan por confirmar |
-| UX MedPsy (básica/completa/cancelar/diagnóstico) | ABIERTO | Implementación + tests de estados + CI |
-| Integración pantallas/ViewModels/repositorios | PARCIAL | Conectar o deshabilitar honestamente acciones sin implementación; tests de navegación y persistencia |
-| Ciclo ROJO/reevaluación | PARCIAL | Tests de acuse/cierre/desempate/fallback/SG-014-bis y UX |
-| Estados UI obligatorios | PARCIAL | Cobertura automatizada Compose/Robolectric |
-| Historial/tendencias/PDF | PARCIAL | Conexión lógica y tests de generación |
-| OCR/BLE | PARCIAL | Persistencia/mocks en CI; hardware en cola de dispositivo |
-| Borrado total | PENDIENTE de auditoría | Test de borrado de BD, modelo, historial y ajustes |
-| Textos fijos/validador/chat | PARCIAL | Cobertura exhaustiva y prueba de inmutabilidad del nivel |
-| Parser MedPsy | PARCIAL | Casos simulados solicitados y CI |
-| Documentación/matriz | EN CURSO | Sincronizar README, PLAN y AVANCES al cerrar bloques |
+| MedPsy 6 vs 8 hilos | CERRADO | Benchmark V3 físico; Vulkan 8 adoptado. Commit `bd1b87e`, run #144 SUCCESS; guard de default en `bd80b35`, run #146 SUCCESS. Sin más tuning en esta fase. |
+| UX MedPsy (básica/completa/cancelar/diagnóstico) | CERRADO técnicamente | Commit `34a64c5`, run #147 SUCCESS; corrección de carrera en `7b884d4`, run #149 SUCCESS. Prueba real de latencia/cancelación aún en cola Xiaomi. |
+| Integración pantallas/controlador/repositorios | PARCIAL | Flujo principal conectado parcialmente. Chat sigue deshabilitado y callback no-op; acción de privacidad solo muestra Toast. Hace falta cerrar o retirar honestamente los puntos muertos y cubrir navegación/persistencia. |
+| Ciclo ROJO/reevaluación | PARCIAL | Campos persistidos + política pura + tests: commit `4615acd`, run #148 SUCCESS. Faltan reconstrucción/eventos y UX SG-014-bis. |
+| Estados UI obligatorios | PARCIAL | Mapeos y estados existentes; falta cubrir sistemáticamente vacío, parcial, desactualizado, timeout LLM y modo ampliado mediante pruebas UI/Robolectric. |
+| Historial/tendencias/PDF | PARCIAL | Exportador PDF y pantallas presentes; falta prueba de generación y comprobar el recorrido/persistencia completo. |
+| OCR/BLE | PARCIAL / AUSENTE | OCR existe pero necesita extracción/test del parser y validación de persistencia. No hay implementación BLE de producto en `main`; hardware pendiente y protocolo sin definir. |
+| Borrado total | PENDIENTE | No dar por implementado hasta borrar y probar base de datos, modelo, historial, preferencias y claves asociadas. |
+| Textos fijos/validador/chat | PARCIAL | Hay textos y validadores con tests; faltan cobertura exhaustiva y chat real. El chat actual está deshabilitado y no puede considerarse integrado. |
+| Parser MedPsy | PARCIAL | Casos cubiertos parcialmente; completar los casos límite solicitados y pruebas estrictas de JSON/salida. |
+| Documentación/matriz | CERRADO en este commit | README, PLAN y esta matriz sincronizados con el estado verificado, no con la arquitectura objetivo. |
 
 ### Cola exclusiva de validación en dispositivo (no ejecutar en esta fase)
 
 - Recorrido real Xiaomi: onboarding → datos → evaluación → resultado → historial.
-- ROJO real: banner 112, episodio abierto, acuse y cierre por reevaluación.
-- OCR/BLE contra hardware real.
+- ROJO real: banner 112, episodio abierto, acuse y cierre por reevaluación; confirmar UX SG-014-bis.
+- OCR/BLE contra hardware real; BLE solo tras definir dispositivo/perfil GATT.
 - Cámara/micrófono reales, permisos y borrado efectivo.
-- Revisión de salida cruda y calidad de MedPsy en el dispositivo.
+- Revisión de salida cruda, latencia y cancelación de MedPsy.
 
 ### Regla de cierre
 
-Ningún bloque se marca CERRADO solo por existir una pantalla o compilar. Para los cierres sin dispositivo se exige CI verde, tests y documentación; las pruebas físicas se etiquetan separadamente.
+Ningún bloque se marca CERRADO solo por existir una pantalla o compilar. Para los cierres sin dispositivo se exige implementación, tests y CI verde; las pruebas físicas se etiquetan separadamente.
+
 
 
 ## Ciclo de vida ROJO — ampliación de contrato y tests — en CI
@@ -516,7 +517,7 @@ Ningún bloque se marca CERRADO solo por existir una pantalla o compilar. Para l
 - La política pura separa decisión de cierre del motor clínico: requiere acuse; una reevaluación válida VERDE/AMARILLO gana al fallback si coinciden; si no hay reevaluación válida, el fallback se activa 24 h desde `acuseMs`.
 - Tests unitarios añadidos para ausencia de acuse, reevaluación, ROJO/invalidez, límite de 24 h y desempate.
 - SG-014-bis existente y sus tests de triaje no se han modificado. La UX específica de confirmación de anticoagulantes queda pendiente de integración en pantalla.
-- Estado del bloque: lógica pura y persistencia de campos implementadas; cierre completo pendiente de CI verde, tests adicionales de reconstrucción de eventos y UX SG-014-bis.
+- Run #148 (ID `50358126955`), commit `4615acdef26f510751854d7690835790bfd02b11`: SUCCESS verificado; compilación, suite unitaria completa y gates zero-network de fuente/APK superados. La política y persistencia quedan cerradas técnicamente; siguen pendientes reconstrucción de eventos y UX SG-014-bis.
 
 
 ## UX MedPsy cancelable — cierre técnico de implementación — 18-12-2026
@@ -524,5 +525,15 @@ Ningún bloque se marca CERRADO solo por existir una pantalla o compilar. Para l
 - Commit `34a64c516870fffcfbb0ecb15c62bec870d00eee`, run #147 SUCCESS: compilación Kotlin/JNI, suite unitaria completa y gate zero-network APK superados.
 - Incluye texto fijo básico inmediato, explicación completa con aviso de duración, salida cruda bajo toggle etiquetado, cancelación nativa mediante bandera atómica sin esperar al mutex de inferencia, y tests de estados generar/cancelar/fallback/éxito.
 - Corrección adicional: estado CANCELANDO bloquea reinicio hasta que el hilo nativo termina; evita que una segunda solicitud borre la señal de cancelación de la primera. El estado MedPsy se conserva al refrescar el snapshot de pantalla.
-- Commit de esta corrección: pendiente de CI.
+- Corrección commit `7b884d4966db17f05f41dd7ba2201e1ff86e7c2f`; Run #149 (ID `50358423686`): SUCCESS verificado. Compilación, suite unitaria completa y gates zero-network de fuente/APK superados.
 - Validación física de latencia/cancelación en Xiaomi: queda en la cola de dispositivo; no se ha ejecutado.
+
+
+## Sincronización documental y confirmación de runs — 18-12-2026
+
+- Se sincroniza `README.md` con el estado verificado: perfil Vulkan 8 hilos, UX MedPsy implementada y aprobada por CI, limitaciones conocidas y cola física.
+- `PLAN.md` queda identificado explícitamente como arquitectura objetivo y no como inventario de funciones ya implementadas. Se añade una sección de estado vigente con los cierres CI y las ausencias conocidas.
+- La matriz de este `AVANCES.md` sustituye la matriz anterior. Se corrigen los estados de UX MedPsy y del ciclo ROJO a la luz de los runs #147–#149, manteniendo su validación física pendiente.
+- Run #148 — commit `4615acdef26f510751854d7690835790bfd02b11`: SUCCESS. Pasos de compilación, tests unitarios y gates zero-network completados.
+- Run #149 — commit `7b884d4966db17f05f41dd7ba2201e1ff86e7c2f`: SUCCESS. Pasos de compilación, tests unitarios y gates zero-network completados.
+- Esta actualización documental no altera código de aplicación, motor determinista, contrato 1.3.0, Safety Gate ni modelo.
