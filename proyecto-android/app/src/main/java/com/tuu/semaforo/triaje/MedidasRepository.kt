@@ -104,13 +104,24 @@ object MedidasRepository {
         } catch (_: Exception) { null }
     }
 
-    /** Última captura válida por variable; las anteriores permanecen en Eventos. */
+    /** Snapshot filtrado para el motor y metadatos separados de caducidad para la UI. */
     fun cargarMedidas(
         context: Context,
         nowMs: Long = System.currentTimeMillis(),
         elapsedRealtimeMs: Long = SystemClock.elapsedRealtime(),
         bootCount: Int? = leerBootCount(context)
-    ): Map<String, Medida> {
+    ): Map<String, Medida> = cargarSnapshot(context, nowMs, elapsedRealtimeMs, bootCount).vigentes
+
+    /**
+     * Las medidas caducadas se exponen solo como metadato de presentación.
+     * Nunca se reenvían al motor: `vigentes` conserva la selección histórica.
+     */
+    fun cargarSnapshot(
+        context: Context,
+        nowMs: Long = System.currentTimeMillis(),
+        elapsedRealtimeMs: Long = SystemClock.elapsedRealtime(),
+        bootCount: Int? = leerBootCount(context)
+    ): MedidasSnapshotPolicy.Resultado {
         val candidatas = linkedMapOf<String, MutableList<Medida>>()
         val eventos = BuzonCentral.listarEventos(context.applicationContext, limite = 5000)
         eventos.forEach { evento ->
@@ -161,17 +172,7 @@ object MedidasRepository {
                 // Un evento mal formado no invalida el resto del historial.
             }
         }
-
-        val resultado = linkedMapOf<String, Medida>()
-        candidatas.forEach { (variable, lista) ->
-            val elegida = lista.sortedByDescending { it.timestampMs }.firstOrNull { medida ->
-                variable in Sanitizador.sanitizar(
-                    mapOf(variable to medida), nowMs, elapsedRealtimeMs, bootCount
-                ).medidasValidas
-            }
-            if (elegida != null) resultado[variable] = elegida
-        }
-        return resultado
+        return MedidasSnapshotPolicy.seleccionar(candidatas, nowMs, elapsedRealtimeMs, bootCount)
     }
 
     private fun agregar(

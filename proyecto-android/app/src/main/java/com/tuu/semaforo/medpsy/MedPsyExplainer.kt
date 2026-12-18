@@ -29,6 +29,9 @@ class MedPsyExplainer {
         const val SHA256_ESPERADO = "41ee947d9cce72ec657577219fd1798fabeabf0d832217fe23c9d6d3d18d5880"
         const val N_PREDICT_EXPLICADOR = 256
         const val N_PREDICT_CHAT = 200
+        // 180 s deja margen sobre la inferencia máxima observada en el benchmark
+        // V3 del dispositivo objetivo; el timeout aborta solo la explicación, nunca el triaje.
+        const val TIMEOUT_EXPLICADOR_MS = 180_000L
 
         // El prompt se mantiene en español y pide una respuesta final breve.
         // La validacion determinista sigue siendo obligatoria: el prompt no es

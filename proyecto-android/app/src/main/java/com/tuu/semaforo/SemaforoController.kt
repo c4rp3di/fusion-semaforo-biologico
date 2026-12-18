@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
 import com.tuu.semaforo.triaje.EvaluadorTriaje130
+import com.tuu.semaforo.triaje.CatalogoMedidas
 import com.tuu.semaforo.triaje.Procedencia
 import com.tuu.semaforo.medpsy.ModelInstaller
 import com.tuu.semaforo.triaje.MedidasRepository
@@ -66,7 +67,8 @@ class SemaforoController(context: Context) {
         val boot = try { Settings.Global.getInt(app.contentResolver, Settings.Global.BOOT_COUNT) }
             catch (_: Exception) { null }
         val perfil = MedidasRepository.cargarPerfil(app)
-        val medidas = MedidasRepository.cargarMedidas(app, now, elapsed, boot)
+        val snapshotMedidas = MedidasRepository.cargarSnapshot(app, now, elapsed, boot)
+        val medidas = snapshotMedidas.vigentes
         val evaluacion = EvaluadorTriaje130().evaluar(medidas, now, elapsed, boot)
         val nivelMotor = evaluacion.triaje.nivelAlerta
         val preguntarAnticoagulantes = EpisodioRojoPolicy.debePreguntarAnticoagulantes(
@@ -79,13 +81,18 @@ class SemaforoController(context: Context) {
         val episodio = EpisodiosRojoRepository.actualizarTrasEvaluacion(
             app, nivelMotor, reevaluacionValida, evaluacion.triaje.motivoReglaId, now
         )
-        val nivel = if (episodio.abierto) NivelUi.ROJO else when (nivelMotor) {
-            "VERDE" -> NivelUi.VERDE
-            "AMARILLO" -> NivelUi.AMARILLO
-            "ROJO" -> NivelUi.ROJO
-            "ABSTENCION_MENOR" -> NivelUi.ABSTENCION_MENOR
-            else -> NivelUi.INDETERMINADO
-        }
+        val variablesClinicas = CatalogoMedidas.todas
+            .filterValues { !it.trendOnly && !it.persistente }
+            .keys
+        val hayMedidasClinicasVigentes = evaluacion.sanitizacion.medidasValidas.keys.any { it in variablesClinicas }
+        val hayMedidasClinicasCaducadas = snapshotMedidas.caducadas.any { it in variablesClinicas }
+        val nivel = NivelUiPolicy.resolver(
+            nivelMotor = nivelMotor,
+            onboardingCompleto = perfil?.onboardingCompleto == true,
+            hayMedidasClinicasVigentes = hayMedidasClinicasVigentes,
+            hayMedidasClinicasCaducadas = hayMedidasClinicasCaducadas,
+            episodioRojoAbierto = episodio.abierto
+        )
         val monitor = prefs.getBoolean("monitorizacion_activa", false)
         val modeloInstalado = ModelInstaller.modeloInstalado(app)
         val numero = prefs.getString("numero_emergencias", "112") ?: "112"

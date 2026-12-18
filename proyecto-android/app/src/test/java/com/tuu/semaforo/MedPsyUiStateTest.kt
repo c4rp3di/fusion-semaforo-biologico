@@ -27,6 +27,15 @@ class MedPsyUiStateTest {
         assertEquals(MedPsyEstadoUi.EXITO, success.estado)
         assertTrue(fallback.estado != success.estado)
     }
+    @Test fun timeout_is_explicit_and_waits_for_native_cancellation() {
+        val pending = MedPsyUiState(estado = MedPsyEstadoUi.GENERANDO).timeoutPendiente()
+        assertEquals(MedPsyEstadoUi.CANCELANDO, pending.estado)
+        assertTrue(pending.texto!!.contains("límite de tiempo"))
+        val finished = pending.finalizarTimeout()
+        assertEquals(MedPsyEstadoUi.TIMEOUT, finished.estado)
+        assertTrue(finished.texto!!.contains("180 segundos"))
+    }
+
     @Test fun raw_output_visibility_is_user_controlled() {
         assertEquals(true, MedPsyUiState(salidaCruda = "{}").alternarSalidaCruda(true).mostrarSalidaCruda)
     }

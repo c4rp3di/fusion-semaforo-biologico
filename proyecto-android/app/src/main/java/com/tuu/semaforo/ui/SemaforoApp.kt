@@ -169,7 +169,7 @@ fun SemaforoApp(
         AlertDialog(
             onDismissRequest = { mostrarAvisoMedPsy = false },
             title = { Text("Explicación completa") },
-            text = { Text("La explicación local puede tardar aproximadamente 1–2 minutos. Puedes cancelarla en cualquier momento. El nivel del semáforo no cambiará.") },
+            text = { Text("La explicación local puede tardar hasta 3 minutos. Si supera ese límite, se cancela automáticamente. Puedes cancelarla antes. El nivel del semáforo no cambiará.") },
             confirmButton = { TextButton(onClick = { mostrarAvisoMedPsy = false; onGenerarExplicacionCompleta() }) { Text("Continuar") } },
             dismissButton = { TextButton(onClick = { mostrarAvisoMedPsy = false }) { Text("Ahora no") } }
         )
@@ -221,7 +221,7 @@ private fun PanelScreen(
         if (state.confirmacionesPendientes.isNotEmpty()) item { ConfirmacionesCard(state.confirmacionesPendientes) }
         item { AccionesCard(onAnalizarVoz, onAnalizarImagen, onIntroducirMedidas) }
         item { RecomendacionCard(state.recomendacion) }
-        item { ExplicacionCard(state.medPsy, onExplicacionBasica, onPedirExplicacionCompleta, onCancelarExplicacion, onToggleSalidaCruda) }
+        item { ExplicacionCard(state.medPsy, state.modeloInstalado, onExplicacionBasica, onPedirExplicacionCompleta, onCancelarExplicacion, onToggleSalidaCruda) }
         item { TimelineCard(state.eventos.take(4)) }
         item { TendenciasCard(state.tendencias, state.diasConDatos) }
         item { Spacer(Modifier.height(84.dp)) }
@@ -649,6 +649,7 @@ private fun textoNivel(nivel: NivelUi): String = when (nivel) {
 @Composable
 private fun ExplicacionCard(
     state: MedPsyUiState,
+    modeloInstalado: Boolean,
     onBasica: () -> Unit,
     onCompleta: () -> Unit,
     onCancelar: () -> Unit,
@@ -660,16 +661,19 @@ private fun ExplicacionCard(
             Button(onClick = onBasica, modifier = Modifier.fillMaxWidth()) {
                 Text("Explicación básica (texto fijo)")
             }
+            if (!modeloInstalado) {
+                Text("Sin modelo instalado: la explicación básica sigue disponible. Puedes instalar o verificar el modelo desde Ajustes.")
+            }
             OutlinedButton(
                 onClick = onCompleta,
-                enabled = state.estado !in setOf(MedPsyEstadoUi.GENERANDO, MedPsyEstadoUi.CANCELANDO),
+                enabled = modeloInstalado && state.estado !in setOf(MedPsyEstadoUi.GENERANDO, MedPsyEstadoUi.CANCELANDO),
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Explicación completa (puede tardar ~1–2 min)") }
+            ) { Text("Explicación completa · límite 3 min") }
             if (state.estado == MedPsyEstadoUi.GENERANDO) {
                 Text("Generando explicación local… El nivel clínico permanece sin cambios.")
                 OutlinedButton(onClick = onCancelar, modifier = Modifier.fillMaxWidth()) { Text("Cancelar explicación") }
             } else if (state.estado == MedPsyEstadoUi.CANCELANDO) {
-                Text("Cancelando la inferencia local…")
+                Text(state.texto ?: "Cancelando la inferencia local…")
             }
             if (!state.texto.isNullOrBlank()) {
                 Text(state.texto)
@@ -678,6 +682,7 @@ private fun ExplicacionCard(
                         MedPsyEstadoUi.BASICA -> "Texto fijo · vía rápida"
                         MedPsyEstadoUi.FALLBACK -> "Texto fijo · MedPsy no disponible o salida rechazada"
                         MedPsyEstadoUi.CANCELADO -> "Generación cancelada"
+                        MedPsyEstadoUi.TIMEOUT -> "Límite de tiempo agotado · texto fijo disponible"
                         else -> state.fuente ?: "Explicación local"
                     },
                     style = MaterialTheme.typography.labelSmall,

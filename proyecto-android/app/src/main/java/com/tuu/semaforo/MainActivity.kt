@@ -22,8 +22,11 @@ import com.tuu.semaforo.medpsy.MedPsyExplainer
 import com.tuu.semaforo.medpsy.ModelInstaller
 import com.tuu.semaforo.medpsy.TextosFijos
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import android.widget.Toast
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 
 /** Entrada Compose. Los permisos se solicitan solo al activar la función que los necesita. */
 class MainActivity : ComponentActivity() {
@@ -33,6 +36,9 @@ class MainActivity : ComponentActivity() {
     private val executor = Executors.newSingleThreadExecutor()
     private val medPsyExecutor = Executors.newSingleThreadExecutor()
     private val cancelarMedPsy = AtomicBoolean(false)
+    private val medPsyStopReason = AtomicInteger(0) // 0=ninguna, 1=usuario, 2=timeout
+    private val medPsyTimeoutExecutor = Executors.newSingleThreadScheduledExecutor()
+    @Volatile private var medPsyTimeoutTask: ScheduledFuture<*>? = null
     @Volatile private var medPsyRunning = false
     private val anticoagulantesRespuestaEnCurso = AtomicBoolean(false)
 
@@ -227,7 +233,20 @@ class MainActivity : ComponentActivity() {
         if (medPsyRunning) return
         medPsyRunning = true
         cancelarMedPsy.set(false)
+        medPsyStopReason.set(0)
+        medPsyTimeoutTask?.cancel(false)
         uiState = uiState.copy(medPsy = uiState.medPsy.iniciar())
+        medPsyTimeoutTask = medPsyTimeoutExecutor.schedule({
+            if (medPsyStopReason.compareAndSet(0, 2)) {
+                cancelarMedPsy.set(true)
+                runCatching { NativeIA.cancelGeneration() }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && medPsyRunning) {
+                        uiState = uiState.copy(medPsy = uiState.medPsy.timeoutPendiente())
+                    }
+                }
+            }
+        }, MedPsyExplainer.TIMEOUT_EXPLICADOR_MS, TimeUnit.MILLISECONDS)
         medPsyExecutor.execute {
             try {
             val explicacion = runCatching {
@@ -239,22 +258,30 @@ class MainActivity : ComponentActivity() {
                 val datos = runCatching { controller.datosParaExplicacion() }.getOrNull()
                 if (datos != null) MedPsyExplainer.fallback(datos.triaje, "excepcion:${error.javaClass.simpleName}") else null
             }
+            medPsyTimeoutTask?.cancel(false)
             runOnUiThread {
-                if (cancelarMedPsy.get() || explicacion?.cancelada == true) uiState = uiState.copy(medPsy = uiState.medPsy.finalizarCancelacion())
-                else if (explicacion != null) uiState = uiState.copy(medPsy = uiState.medPsy.completar(
-                    explicacion.explicacion, explicacion.fuente, explicacion.salidaCruda
-                ))
+                when (medPsyStopReason.get()) {
+                    2 -> uiState = uiState.copy(medPsy = uiState.medPsy.finalizarTimeout())
+                    1 -> uiState = uiState.copy(medPsy = uiState.medPsy.finalizarCancelacion())
+                    else -> if (cancelarMedPsy.get() || explicacion?.cancelada == true) {
+                        uiState = uiState.copy(medPsy = uiState.medPsy.finalizarCancelacion())
+                    } else if (explicacion != null) uiState = uiState.copy(medPsy = uiState.medPsy.completar(
+                        explicacion.explicacion, explicacion.fuente, explicacion.salidaCruda
+                    ))
                 else uiState = uiState.copy(medPsy = uiState.medPsy.fallback(
                     "No se pudo obtener el resultado actual. Completa o actualiza los datos y vuelve a intentarlo."
                 ))
             }
             } finally {
+                medPsyTimeoutTask?.cancel(false)
                 medPsyRunning = false
             }
         }
     }
 
     private fun cancelarExplicacionCompleta() {
+        if (!medPsyStopReason.compareAndSet(0, 1)) return
+        medPsyTimeoutTask?.cancel(false)
         cancelarMedPsy.set(true)
         runCatching { NativeIA.cancelGeneration() }
         uiState = uiState.copy(medPsy = uiState.medPsy.cancelar())
@@ -326,9 +353,12 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        medPsyStopReason.compareAndSet(0, 1)
+        medPsyTimeoutTask?.cancel(false)
         cancelarMedPsy.set(true)
         runCatching { NativeIA.cancelGeneration() }
         medPsyExecutor.shutdownNow()
+        medPsyTimeoutExecutor.shutdownNow()
         executor.shutdown()
         super.onDestroy()
     }
