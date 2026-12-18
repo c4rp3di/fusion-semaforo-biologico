@@ -366,8 +366,9 @@ class AjustesActivity : Activity() {
                             .append(String.format(java.util.Locale.US, "%.4f", fila.third)).append(" tok/s\n")
                     }
                 }
-                val medias = resultadosVelocidad.groupBy { it.first }.mapValues { it.value.map { v -> v.third }.average() }
-                if (medias.containsKey("VULKAN_6_HILOS") && medias.containsKey("VULKAN_8_HILOS")) {
+                val filasVelocidad = resultadosVelocidad.groupBy { it.first }
+                val medias = filasVelocidad.mapValues { it.value.map { v -> v.third }.average() }
+                if (filasVelocidad["VULKAN_6_HILOS"]?.size == 3 && filasVelocidad["VULKAN_8_HILOS"]?.size == 3) {
                     val m6 = medias.getValue("VULKAN_6_HILOS")
                     val m8 = medias.getValue("VULKAN_8_HILOS")
                     informe.append("diferencia_media_8_vs_6_pct=")
